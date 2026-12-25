@@ -1,5 +1,5 @@
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import WorkoutPlan from './components/WorkoutPlan'
 import AICoach from './components/AICoach'
 import Onboarding, { type FitnessProfile } from './components/Onboarding'
@@ -47,6 +47,32 @@ const [active, setActive] = useState('Overview')
   const [showAICoach, setShowAICoach] = useState(false)
   const [showWorkoutPlan, setShowWorkoutPlan] = useState(false)
   const [showWorkoutSession, setShowWorkoutSession] = useState(false)
+  
+  useEffect(() => {
+  // Create an initial FitSaathi history entry
+  window.history.pushState({ fitsaathi: true }, '', window.location.href)
+
+  const handlePopState = () => {
+    // Return to the dashboard when browser Back is pressed
+    setShowWorkoutPlan(false)
+    setShowWorkoutSession(false)
+    setShowAICoach(false)
+    setActive('Overview')
+
+    // Keep the user inside FitSaathi
+    window.history.pushState(
+      { fitsaathi: true },
+      '',
+      window.location.href
+    )
+  }
+
+  window.addEventListener('popstate', handlePopState)
+
+  return () => {
+    window.removeEventListener('popstate', handlePopState)
+  }
+}, [])
 
   const [profile, setProfile] = useState<FitnessProfile | null>(() => {
     try {
@@ -119,7 +145,11 @@ const [active, setActive] = useState('Overview')
           setActive('Overview')
         }}
       />
+
+      
     )
+
+    
 
 }
   return (

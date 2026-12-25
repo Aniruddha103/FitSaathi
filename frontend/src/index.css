@@ -1,0 +1,31 @@
+
+@import "tailwindcss";
+
+@theme {
+  --color-vyam-bg: #090d0b;
+  --color-vyam-card: #111713;
+  --color-vyam-lime: #c5f36b;
+  --color-vyam-muted: #87928a;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background: #090d0b;
+  color: #f4f7f2;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+button {
+  cursor: pointer;
+}
+
+::selection {
+  background: #c5f36b;
+  color: #090d0b;
+}

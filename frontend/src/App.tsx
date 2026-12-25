@@ -38,75 +38,89 @@ const navItems = [
 ]
 
 function App() {
-  const [active, setActive] = useState('Overview')
+  
+
+const [active, setActive] = useState('Overview')
   const [started, setStarted] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
 
-  const [showOnboarding, setShowOnboarding] = useState(true)
   const [showAICoach, setShowAICoach] = useState(false)
-
-  const [profile, setProfile] = useState<FitnessProfile | null>(null)
-
   const [showWorkoutPlan, setShowWorkoutPlan] = useState(false)
   const [showWorkoutSession, setShowWorkoutSession] = useState(false)
 
-if (showOnboarding) {
-  return (
-    <Onboarding
-      onComplete={(data) => {
-        setProfile(data)
-        console.log('Fitness Profile:', data)
-        setShowOnboarding(false)
-      }}
-    />
-  )
-}
+  const [profile, setProfile] = useState<FitnessProfile | null>(() => {
+    try {
+      const savedProfile = localStorage.getItem('fitsaathi_profile')
+      return savedProfile
+        ? JSON.parse(savedProfile) as FitnessProfile
+        : null
+    } catch {
+      return null
+    }
+  })
 
-if (showWorkoutPlan && profile) {
-  return (
-    <WorkoutPlan
-      profile={profile}
-      onBack={() => setShowWorkoutPlan(false)}
-      onStartWorkout={() => {
-        setShowWorkoutPlan(false)
-        setShowWorkoutSession(true)
-      }}
-    />
-  )
-}
-
-if (showWorkoutSession) {
-  return (
-    <div className="min-h-screen bg-vyam-bg text-white flex flex-col items-center justify-center p-6">
-        <button
-    onClick={() => setShowWorkoutPlan(true)}
-    className="bg-vyam-lime text-black font-semibold px-5 py-3 rounded-xl"
-  >
-    View Workout Plan
-  </button>
-      <h1 className="text-3xl font-bold mb-3">Workout Session</h1>
-      <p className="text-vyam-muted mb-6">
-        Your workout session will be built next.
-      </p>
-      <button
-        onClick={() => {
-          setShowWorkoutSession(false)
-          setShowWorkoutPlan(true)
+  // Onboarding
+  if (!profile) {
+    return (
+      <Onboarding
+        onComplete={(data) => {
+          localStorage.setItem('fitsaathi_profile', JSON.stringify(data))
+          setProfile(data)
         }}
-        className="bg-vyam-lime text-black px-5 py-3 rounded-xl font-semibold"
-      >
-        Back to Workout Plan
-      </button>
-    </div>
-  )
-}
-if (showAICoach && profile) {
-  return (
-    <AICoach
-      profile={profile}
-      onBack={() => setShowAICoach(false)}
-    />
-  )
+      />
+    )
+  }
+
+  // Workout Plan
+  if (showWorkoutPlan) {
+    return (
+      <WorkoutPlan
+        profile={profile}
+        onBack={() => {
+          setShowWorkoutPlan(false)
+          setActive('Overview')
+        }}
+        onStartWorkout={() => {
+          setShowWorkoutPlan(false)
+          setShowWorkoutSession(true)
+        }}
+      />
+    )
+  }
+
+  // Workout Session
+  if (showWorkoutSession) {
+    return (
+      <div className="min-h-screen bg-vyam-bg text-white flex flex-col items-center justify-center p-6">
+        <h1 className="text-3xl font-bold mb-3">Workout Session</h1>
+        <p className="text-vyam-muted mb-6">
+          Your workout session will be built next.
+        </p>
+        <button
+          onClick={() => {
+            setShowWorkoutSession(false)
+            setShowWorkoutPlan(true)
+          }}
+          className="bg-vyam-lime text-black px-5 py-3 rounded-xl font-semibold"
+        >
+          Back to Workout Plan
+        </button>
+      </div>
+    )
+  }
+
+  // AI Coach
+  if (showAICoach) {
+    return (
+      <AICoach
+        profile={profile}
+        onBack={() => {
+          setShowAICoach(false)
+          setActive('Overview')
+        }}
+      />
+    )
+
 }
   return (
     <div className="min-h-screen bg-vyam-bg text-white">
@@ -182,8 +196,10 @@ if (showAICoach && profile) {
                 <UserRound size={20} className="text-vyam-lime" />
               </div>
               <div>
-                <p className="text-sm font-semibold">Your Profile</p>
-                <p className="text-xs text-vyam-muted">Fitness journey</p>
+                <p className="text-sm font-semibold">{profile.name}</p>
+                <p className="text-xs text-vyam-muted">
+                  {profile.goal} · {profile.level}
+                </p>
               </div>
             </div>
           </div>
@@ -207,7 +223,12 @@ if (showAICoach && profile) {
                 <Menu />
               </button>
               <div>
-                <p className="text-xs text-vyam-muted">MONDAY, YOUR FITNESS JOURNEY</p>
+                              <p className="text-xs text-vyam-muted">
+                YOUR FITNESS JOURNEY
+              </p>
+              <h2 className="mt-1 text-xl font-bold sm:text-2xl">
+                Welcome back, {profile.name}
+              </h2>
                 <h2 className="mt-1 text-xl font-bold sm:text-2xl">{active}</h2>
               </div>
             </div>
@@ -382,7 +403,7 @@ if (showAICoach && profile) {
           )}
 
           <footer className="border-t border-white/10 py-6 text-center text-xs text-vyam-muted">
-            VYAM AI · Your fitness journey, intelligently guided.
+            FitSaathi AI · Your fitness journey, intelligently guided.
           </footer>
         </main>
       </div>

@@ -1,5 +1,7 @@
 
 import { useState } from 'react'
+import WorkoutPlan from './components/WorkoutPlan'
+import AICoach from './components/AICoach'
 import Onboarding, { type FitnessProfile } from './components/Onboarding'
 import {
   Activity, ArrowUpRight, Bell, CalendarDays, ChevronRight,
@@ -41,8 +43,12 @@ function App() {
   const [menuOpen, setMenuOpen] = useState(false)
 
   const [showOnboarding, setShowOnboarding] = useState(true)
+  const [showAICoach, setShowAICoach] = useState(false)
 
-const [profile, setProfile] = useState<FitnessProfile | null>(null)
+  const [profile, setProfile] = useState<FitnessProfile | null>(null)
+
+  const [showWorkoutPlan, setShowWorkoutPlan] = useState(false)
+  const [showWorkoutSession, setShowWorkoutSession] = useState(false)
 
 if (showOnboarding) {
   return (
@@ -56,6 +62,52 @@ if (showOnboarding) {
   )
 }
 
+if (showWorkoutPlan && profile) {
+  return (
+    <WorkoutPlan
+      profile={profile}
+      onBack={() => setShowWorkoutPlan(false)}
+      onStartWorkout={() => {
+        setShowWorkoutPlan(false)
+        setShowWorkoutSession(true)
+      }}
+    />
+  )
+}
+
+if (showWorkoutSession) {
+  return (
+    <div className="min-h-screen bg-vyam-bg text-white flex flex-col items-center justify-center p-6">
+        <button
+    onClick={() => setShowWorkoutPlan(true)}
+    className="bg-vyam-lime text-black font-semibold px-5 py-3 rounded-xl"
+  >
+    View Workout Plan
+  </button>
+      <h1 className="text-3xl font-bold mb-3">Workout Session</h1>
+      <p className="text-vyam-muted mb-6">
+        Your workout session will be built next.
+      </p>
+      <button
+        onClick={() => {
+          setShowWorkoutSession(false)
+          setShowWorkoutPlan(true)
+        }}
+        className="bg-vyam-lime text-black px-5 py-3 rounded-xl font-semibold"
+      >
+        Back to Workout Plan
+      </button>
+    </div>
+  )
+}
+if (showAICoach && profile) {
+  return (
+    <AICoach
+      profile={profile}
+      onBack={() => setShowAICoach(false)}
+    />
+  )
+}
   return (
     <div className="min-h-screen bg-vyam-bg text-white">
       <div className="flex min-h-screen">
@@ -68,7 +120,7 @@ if (showOnboarding) {
                 <Zap size={23} fill="currentColor" />
               </div>
               <div>
-                <h1 className="text-xl font-black tracking-tight">VYAM<span className="text-vyam-lime">.</span></h1>
+                <h1 className="text-xl font-black tracking-tight">FitSaathi<span className="text-vyam-lime">.</span></h1>
                 <p className="text-[10px] uppercase tracking-[3px] text-vyam-muted">AI FITNESS</p>
               </div>
             </div>
@@ -85,9 +137,17 @@ if (showOnboarding) {
                 <button
                   key={item.name}
                   onClick={() => {
-                    setActive(item.name)
-                    setMenuOpen(false)
-                  }}
+  setActive(item.name)
+  setMenuOpen(false)
+
+  if (item.name === 'AI Coach') {
+    setShowAICoach(true)
+  }
+
+  if (item.name === 'My Workouts') {
+    setShowWorkoutPlan(true)
+  }
+}}
                   className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm transition ${
                     active === item.name
                       ? 'bg-vyam-lime font-semibold text-black'
@@ -167,18 +227,31 @@ if (showOnboarding) {
                   <h2 className="mt-5 text-3xl font-black leading-tight sm:text-4xl">
                     Build strength.<br />Build consistency.
                   </h2>
-                  <p className="mt-3 max-w-sm text-sm text-black/65">
-                    Your fitness journey starts with one small step. Let's make today count.
-                  </p>
-                  <button
-                    onClick={() => {
-                      setStarted(true)
-                    }}
-                    className="mt-6 flex items-center gap-2 rounded-xl bg-[#111810] px-5 py-3 text-sm font-bold text-white transition hover:bg-black"
-                  >
-                    <Play size={16} fill="white" />
-                    {started ? 'Workout started' : 'Start today’s workout'}
-                  </button>
+                 
+<p className="mt-3 max-w-sm text-sm text-black/65">
+  Your fitness journey starts with one small step. Let's make today count.
+</p>
+
+<div className="mt-6 flex flex-wrap gap-3">
+
+  <button
+    onClick={() => setShowWorkoutPlan(true)}
+    className="flex items-center gap-2 rounded-xl bg-[#111810] px-5 py-3 text-sm font-bold text-white transition hover:bg-black"
+  >
+    <Dumbbell size={16} />
+    View Workout Plan
+  </button>
+
+  <button
+    onClick={() => setShowAICoach(true)}
+    className="flex items-center gap-2 rounded-xl border border-black/20 px-5 py-3 text-sm font-bold text-black transition hover:bg-black/10"
+  >
+    <MessageCircle size={16} />
+    Talk to AI Coach
+  </button>
+
+</div>
+
                 </div>
                 <div className="pointer-events-none absolute -right-10 -top-10 h-64 w-64 rounded-full border-[35px] border-black/5 sm:right-10 sm:top-0" />
                 <div className="pointer-events-none absolute bottom-[-80px] right-20 h-52 w-52 rounded-full bg-black/5" />

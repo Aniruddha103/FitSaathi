@@ -41,3 +41,12 @@ test('all styles have 30 slots with built-in cues',()=>{
     }
   }
 })
+import {localCoach} from '../src/localCoach.ts'
+test('local coach can hand off a plan or adjust rest without cloud access',()=>{
+  const proposed=localCoach('chair workout for three minutes',plan,'Marathi')
+  assert.equal(proposed.plan.minutes,3)
+  assert.equal(proposed.plan.mode,'desk')
+  assert.match(proposed.reply,/सेकंद/)
+  assert.equal(localCoach('more rest',proposed.plan,'English').plan.gentle,true)
+  assert.equal(localCoach('exercise with pain',plan,'Hindi').plan,undefined)
+})

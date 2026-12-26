@@ -23,7 +23,7 @@ Other examples include a seated study break in Hindi and an English low-energy r
 | Sarvam Translate | Translates exercise cues for languages without built-in text | [Session](frontend/src/components/Session.tsx) |
 | Bulbul v3 | Reads exercise cues and coach replies aloud | [Coach](frontend/src/components/AICoach.tsx) |
 
-The coach language selector covers English, Marathi, Hindi, Tamil, Telugu, Bengali, Kannada, Malayalam, Gujarati, Punjabi and Odia. The interface is in English. Local mode supports simple keywords and built-in cues in English, Marathi and Hindi. It offers predefined answers to app questions. Voice, other translations and open-ended coaching require a server key and network access.
+The coach language selector covers English, Marathi, Hindi, Tamil, Telugu, Bengali, Kannada, Malayalam, Gujarati, Punjabi and Odia. The interface is in English. Local mode supports simple keywords and built-in cues in English, Marathi and Hindi. The local text coach uses rules to suggest a plan, change rest intervals and explain progress. Select **Review this plan** to apply a suggestion. Voice, other translations and open-ended coaching require a server key and network access.
 
 ## Run locally
 
@@ -42,7 +42,7 @@ cd ..
 python -m uvicorn main:app --app-dir backend --port 8000
 ```
 
-For voice and AI, copy [backend/.env.example](backend/.env.example) to `backend/.env` if it does not exist. Set SARVAM_API_KEY there or in the server environment, then restart the server. Never put credentials in the frontend or commit them. To develop with hot reload, run `npm run dev` in frontend in another terminal. Vite proxies /api to port 8000.
+For voice and AI on macOS, paste a fresh key into the hidden Terminal prompt when launching Start.command. That key lasts for one launch. For persistent setup, copy [backend/.env.example](backend/.env.example) to `backend/.env` if it does not exist. Set SARVAM_API_KEY there or in the server environment, then restart the server. Never put credentials in the frontend or commit them. To develop with hot reload, run `npm run dev` in frontend in another terminal. Vite proxies /api to port 8000.
 
 ## Checks
 
@@ -58,6 +58,14 @@ The API tests mock the Sarvam client and spend no credits. Test real speech in a
 
 ## Data and hosting
 
-The browser stores profile and session history on the current origin. Submitted voice clips go to Sarvam for transcription. Plan requests, cue text, and coach questions with goal, experience, current session summary and up to six prior chat messages go through the backend as needed. Body measurements and stored workout history stay local. The app does not save audio on the server.
+The browser stores profile and session history on the current origin. Optional encrypted backups are described below. Submitted voice clips go to Sarvam for transcription. Plan requests, cue text, and coach questions with goal, experience, current session summary and up to six prior chat messages go through the backend as needed. Body measurements and stored workout history stay local. The app does not save audio on the server.
 
 This is a local hackathon build. The server includes payload limits and a shared per-process rate limit. Before sharing a hosted instance with a live key, use HTTPS, access controls and provider spending limits.
+
+## Optional SQLite backups
+
+From **Progress → Backup and restore**, choose **Create encrypted backup**. Save the recovery code privately before leaving the screen. On a second browser connected to the same backend, paste it into **Recovery code**, preview the snapshot, then confirm replacement of the local profile and workout history. To remove a snapshot, preview it and choose **Delete server copy**. New workouts stay local until you make another backup.
+
+The browser encrypts each snapshot with Web Crypto AES-GCM. The recovery code includes a lookup token and a separate decryption key. Only the lookup token and ciphertext are submitted. Losing the code prevents recovery. Anyone who has the code can access the snapshot. Use HTTPS or localhost. Backups work independently of Sarvam.
+
+The SQLite file defaults to `backend/data/backups.sqlite3`. Use `FITSAATHI_DB` to select a persistent volume before starting FastAPI. A server with an ephemeral filesystem will lose backups on redeploy. Keep the database outside the public frontend. Snapshots have a size limit of approximately 675 KB before encryption.

@@ -1,0 +1,28 @@
+import {caution, cue, localRequest, modes, movesFor, type Plan} from './exercises.ts'
+
+export function localCoach(question:string, plan:Plan, language:string){
+  const q=question.toLowerCase().trim()
+  const lang=language==='Marathi'?1:language==='Hindi'?2:0
+  function say(en:string,mr:string,hi:string){return [en,mr,hi][lang]}
+  if(caution(q))return {reply:say('Pause your workout and seek qualified medical guidance.','व्यायाम थांबवा आणि वैद्यकीय सल्ला घ्या.','व्यायाम रोकें और चिकित्सकीय सलाह लें।')}
+  if(/streak|progress|history|प्रगती|प्रगति/.test(q))return {reply:say(
+    'Rate the session when you finish to save it. Each day counts once toward your streak. Open Progress to see your history.',
+    'शेवटी व्यायाम कसा वाटला ते निवडा. प्रत्येक दिवस एकदाच मोजला जातो. इतिहासासाठी Progress उघडा.',
+    'अंत में बताइए कि सत्र कैसा लगा। हर दिन एक बार गिना जाता है। इतिहास के लिए Progress खोलें।')}
+  if(/more rest|breaks|longer rest|विश्रांती|ज्यादा आराम/.test(q))return {
+    reply:say('Gentle gives you 30 seconds of movement and 30 seconds of rest each minute.','Gentle मध्ये दर मिनिटाला ३० सेकंद हालचाल आणि ३० सेकंद विश्रांती मिळते.','Gentle में हर मिनट ३० सेकंड गतिविधि और ३० सेकंड आराम मिलता है।'),
+    plan:{...plan,gentle:true}}
+  const {matched,plan:next}=localRequest(q,plan)
+  if(matched||/plan|workout|exercise|routine|session|व्यायाम|कसरत/.test(q)){
+    const moves=[...new Set(movesFor(next))].slice(0,3)
+    const first=cue(moves[0],language)
+    const title=modes[next.mode].name+' · '+next.minutes+' min'
+    const rest=next.gentle?30:20
+    const timing=say(`Move for ${60-rest}s, rest for ${rest}s.`,`${60-rest} सेकंद हालचाल, ${rest} सेकंद विश्रांती.`,`${60-rest} सेकंड गतिविधि, ${rest} सेकंड आराम।`)
+    return {reply:'**'+title+'**\n\n'+timing+'\n\n'+moves.map(m=>cue(m).name).join(' → ')+'\n\n'+first.text,plan:next}
+  }
+  return {reply:say(
+    'I’m using local workout rules. Try “5 minutes in my hostel”, “chair workout”, “more rest” or “show my plan”. Open-ended AI chat needs a Sarvam key.',
+    'स्थानिक मार्गदर्शन सुरू आहे. “पाच मिनिटे, आवाज नको”, “खुर्चीवर व्यायाम” किंवा “विश्रांती” असे विचारा. AI साठी Sarvam की आवश्यक आहे.',
+    'स्थानीय मार्गदर्शन चालू है। “पाँच मिनट शांत व्यायाम”, “कुर्सी पर व्यायाम” या “ज्यादा आराम” लिखें। AI के लिए Sarvam की चाहिए।')}
+}

@@ -5,7 +5,15 @@ export async function request(path:string, body:unknown, signal?:AbortSignal) {
     body:JSON.stringify(body),
     signal:signal?AbortSignal.any([signal,AbortSignal.timeout(24000)]):AbortSignal.timeout(24000),
   })
-  if (!response.ok) throw Error(response.status===429?'Voice limit reached. Please wait a minute.':'Could not connect to Sarvam. Please try again.')
+  if (!response.ok) {
+    const messages:Record<number,string>={
+      401:'Sarvam rejected the key. Restart with a fresh key.',
+      402:'Check your Sarvam account credits.',
+      429:'Request limit reached. Wait a minute and try again.',
+      503:'Sarvam is not configured. Restart Start.command with a fresh key.',
+    }
+    throw Error(messages[response.status]??'Could not connect to Sarvam. Please try again.')
+  }
   return response
 }
 

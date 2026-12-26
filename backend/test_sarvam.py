@@ -61,6 +61,14 @@ class TestSarvam(unittest.TestCase):
         self.assertEqual(TestClient(main.app).post("/api/intent", json=self.prompt).status_code, 403)
         self.assertFalse(self.cloud.mock_calls)
 
+    def test_rejected_key(self):
+        error = RuntimeError("internal message")
+        error.status_code = 403
+        self.cloud.chat.completions_v2.side_effect = error
+        response = self.api.post("/api/coach", json=dict(question="Hi", goal="Fitness", level="Beginner"))
+        self.assertEqual(response.status_code, 401)
+        self.assertNotIn("internal message", response.text)
+
     def test_offline(self):
         with patch.object(main, "client", None):
             self.assertFalse(self.api.get("/api/status").json()["configured"])

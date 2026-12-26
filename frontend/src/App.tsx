@@ -3,6 +3,8 @@ import {
   Activity, ArrowRight, Bell, ChartNoAxesColumn, Check, Dumbbell, Flame, Globe2, House, MessageCircle,
   Clock3, Settings2, Zap, Armchair, Footprints, Wind,
 } from 'lucide-react'
+import Backup from './components/Backup'
+import type {Snapshot} from './backup'
 import WorkoutPlan from './components/WorkoutPlan'
 import Session from './components/Session'
 import AICoach from './components/AICoach'
@@ -55,6 +57,7 @@ function App(){
   const [plan,setPlan]=useState<Plan>(()=>defaultPlan(profile,log[0]))
   const [page,setPage]=useState(currentPage)
   const [session,setSession]=useState<Plan|null>(null)
+  const [backups,setBackups]=useState(false)
   const [cloud,setCloud]=useState(false)
   const [error,setError]=useState('')
   const [saved,setSaved]=useState(false)
@@ -74,6 +77,7 @@ function App(){
         const response=await fetch('/api/status',{signal:controller.signal})
         const json=await response.json()
         setCloud(json.configured===true)
+        setBackups(json.backups===true&&window.isSecureContext&&!!window.crypto.subtle)
       }catch{if(!controller.signal.aborted)setCloud(false)}
     }
     void status()
@@ -101,6 +105,26 @@ function App(){
     store('fitsaathi_profile',p)
     setProfile(p)
   }
+  function restore(snapshot:Snapshot){
+    const profileKey='fitsaathi_profile'
+    try{
+      const oldProfile=localStorage.getItem(profileKey)
+      localStorage.setItem(profileKey,JSON.stringify(snapshot.profile))
+      try{
+        localStorage.setItem('fitsaathi_sessions',JSON.stringify(snapshot.log))
+      }catch{
+        if(oldProfile===null)localStorage.removeItem(profileKey)
+        else localStorage.setItem(profileKey,oldProfile)
+        return false
+      }
+    }catch{return false}
+    setSaved(false)
+    setError('')
+    setProfile(snapshot.profile)
+    setLog(snapshot.log)
+    setPlan(defaultPlan(snapshot.profile,snapshot.log[0]))
+    return true
+  }
   function save(entry:Entry){
     const next=[entry,...log]
     store('fitsaathi_sessions',next)
@@ -119,7 +143,7 @@ function App(){
   const current=page==='Session'&&!session?'Today':page
   if(current==='Session'&&session)return <Session plan={session} language={profile.language} cloud={cloud} save={save}
     exit={()=>{setSession(null);go('Today',true)}}/>
-  if(current==='AI Coach')return <AICoach profile={profile} onBack={home} cloud={cloud}
+  if(current==='AI Coach')return <AICoach plan={plan} apply={p=>{setPlan(p);home()}} profile={profile} onBack={home} cloud={cloud}
     session={modes[plan.mode].name+', '+plan.minutes+' min, '+(plan.gentle?'30s':'20s')+' rest per minute'}/>
   if(current==='Settings')return <div>
     <button className="back-edit" onClick={home}>← Cancel changes</button>
@@ -170,6 +194,7 @@ function App(){
       {current==='Progress'&&<>
         {saved&&<div className="notice" role="status">{error?'Session recorded in this tab.':'Workout saved.'} {log[0]?.effort==='hard'?'Your next session has more rest.':''}</div>}
         <Week log={log} goal={profile.days}/>
+        {backups&&<Backup snapshot={{profile,log}} restore={restore}/>}
         <section className="paper history">
           <h2>Session history</h2>
           {!log.length&&<p className="muted">Finish a workout and rate your effort to log your first session.</p>}
@@ -182,7 +207,7 @@ function App(){
         <p>{today?'Today counts toward your weekly goal.':modes[plan.mode].name+' · '+plan.minutes+' minutes'}</p>
         <button className="primary" onClick={()=>go(today?'Progress':'Today')}>{today?'Check progress':'Review session'}<ArrowRight size={16}/></button>
       </section>}
-      <footer>{cloud?'Voice and text requests go to Sarvam. Your workout history stays in this browser.':'Local workouts work without an API key. Connect Sarvam for voice, translation and AI coaching.'}</footer>
+      <footer>{cloud?'Voice and text requests go to Sarvam. Backups are optional.':'Workouts run locally. Connect Sarvam for voice, translation and AI coaching.'}</footer>
     </main>
   </div>
 }

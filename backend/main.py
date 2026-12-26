@@ -1,4 +1,4 @@
-"""FitSaathi's server-side Sarvam adapter. No profiles or recordings are stored."""
+"""FitSaathi's server-side Sarvam adapter. Optional encrypted backups are handled separately."""
 import base64
 import binascii
 import json
@@ -15,11 +15,17 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sarvamai import SarvamAI
 
+if __package__:
+    from .backups import router as backups
+else:
+    from backups import router as backups
+
 ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env")
 key = os.getenv("SARVAM_API_KEY", "").strip()
 client = SarvamAI(api_subscription_key=key, timeout=20) if key else None
 app = FastAPI(title="FitSaathi", docs_url=None, redoc_url=None)
+app.include_router(backups)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
@@ -44,10 +50,13 @@ async def bound_requests(request: Request, call_next):
         if request.headers.get("x-fitsaathi") != "1":
             return Response(status_code=403)
         limit = 2_000_000 if request.url.path == "/api/listen" else 32_768
+        backup = request.url.path.startswith("/api/backups/")
+        if backup:
+            limit = 910_000
         size = request.headers.get("content-length", "")
         if not size.isdecimal() or len(size) > 9 or int(size) > limit:
             return Response(status_code=413)
-        if client is None:
+        if not backup and client is None:
             return Response(status_code=503)
         now = time.monotonic()
         while recent and recent[0] <= now - 60:
@@ -113,13 +122,19 @@ class Recording(BaseModel):
     mime: Literal["audio/webm", "audio/mp4", "audio/ogg", "audio/wav"]
 
 
-def upstream_error():
+def upstream_error(error):
+    code = getattr(error, "status_code", None)
+    if code in (401, 403):
+        return HTTPException(401, "Check the Sarvam key and model access.")
+    if code in (402, 429):
+        return HTTPException(code, "Check credits or request limits.")
+
     return HTTPException(502, "Sarvam could not complete the request. Try again or use a local session.")
 
 
 @app.get("/api/status")
 def status():
-    return {"configured": client is not None, "languages": list(CODES)}
+    return {"backups": True, "configured": client is not None, "languages": list(CODES)}
 
 
 @app.post("/api/intent")
@@ -143,8 +158,8 @@ def interpret(request: IntentRequest):
                       {"role": "user", "content": request.model_dump_json()}],
         )
         return Intent.model_validate_json(result.choices[0].message.content)
-    except Exception:
-        raise upstream_error() from None
+    except Exception as error:
+        raise upstream_error(error) from None
 
 
 @app.post("/api/coach")
@@ -169,8 +184,8 @@ def fitness_coach(request: CoachRequest):
         if not answer:
             raise ValueError("Empty response")
         return {"reply": answer[:1500]}
-    except Exception:
-        raise upstream_error() from None
+    except Exception as error:
+        raise upstream_error(error) from None
 
 
 @app.post("/api/listen")
@@ -185,8 +200,8 @@ def transcribe(recording: Recording):
             model="saaras:v4", mode="transcribe", language_code="unknown",
         )
         return {"text": result.transcript.strip()[:500]}
-    except Exception:
-        raise upstream_error() from None
+    except Exception as error:
+        raise upstream_error(error) from None
 
 
 @app.post("/api/speak")
@@ -197,8 +212,8 @@ def speak(request: Speech):
             model="bulbul:v3", output_audio_codec="wav",
         )
         return Response(base64.b64decode(result.audios[0], validate=True), media_type="audio/wav")
-    except Exception:
-        raise upstream_error() from None
+    except Exception as error:
+        raise upstream_error(error) from None
 
 
 @app.post("/api/translate")
@@ -211,8 +226,8 @@ def translate(request: Speech):
             target_language_code=CODES[request.language], model="sarvam-translate:v1",
         )
         return {"text": result.translated_text}
-    except Exception:
-        raise upstream_error() from None
+    except Exception as error:
+        raise upstream_error(error) from None
 
 
 dist = ROOT.parent / "frontend" / "dist"

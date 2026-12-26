@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 460" fill="none">
+  <defs>
+    <pattern id="screen" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)">
+      <circle cx="2.5" cy="2.5" r="1.4" fill="#fff" opacity=".55"/>
+    </pattern>
+    <linearGradient id="ink" x1="0" y1="0" x2="1" y2=".9">
+      <stop stop-color="#364137"/><stop offset=".65" stop-color="#101713"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#fff" opacity=".54" stroke-width="1.5">
+    <ellipse cx="238" cy="232" rx="118" ry="267" transform="rotate(42 238 232)"/>
+    <ellipse cx="238" cy="232" rx="132" ry="283" transform="rotate(42 238 232)"/>
+    <ellipse cx="238" cy="232" rx="146" ry="299" transform="rotate(42 238 232)"/>
+    <ellipse cx="238" cy="232" rx="160" ry="315" transform="rotate(42 238 232)"/>
+    <ellipse cx="238" cy="232" rx="174" ry="331" transform="rotate(42 238 232)"/>
+  </g>
+  <circle cx="231" cy="194" r="125" fill="url(#screen)"/>
+  <path fill="#1a201b" opacity=".23" d="m17 214 222-119-32 45zM0 258l193-86-33 41zm25 39 137-58-41 37z"/>
+  <!-- Back arm and trailing leg -->
+  <g fill="#394a3c">
+    <path d="M213 108q22-12 40 28l29 32 36-39 5-15 14-9q12-2 10 7l-8 4 8 5-10 15-13 7q-16 40-37 59-10 7-19-1l-64-46z"/>
+    <path d="M165 238q13 20-9 51l-53 57q-7 9-20 8l-73-10-8-19 72-3 36-61z"/>
+  </g>
+  <!-- Leading leg and trainer -->
+  <path fill="url(#ink)" d="M141 228q48-14 115-18 33-3 30 25l-14 69-4 38-20 2-2-97q-39 19-95 27z"/>
+  <path fill="#101713" d="m244 336 26-3 18 14 29 9q10 4 6 12l-78-4q-7-10-1-28z"/>
+  <path stroke="#f3ffda" stroke-width="3" d="m243 359 81 5m-62-24-8 6m14-3-7 6m15-2-7 6"/>
+  <!-- Runner's shorts -->
+  <path fill="#0b110d" d="m129 199 58 12 43-1-9 51-26 6-5-12-35 46-55-29z"/>
+  <path stroke="#e3f4ca" stroke-width="2" d="m108 262 49 29m61-80-7 52"/>
+  <!-- Head, neck and profile -->
+  <path fill="#1a241c" d="m210 101 17-25q-6-32 24-38 24-3 31 21l-2 10 5 12-7 2-7 17q-3 7-23-3l-8 25z"/>
+  <path fill="#101713" d="M221 82q-17-20-2-37-1-11 13-13 6-11 20-6 18-6 26 4 13 0 14 12 7 14-12 18l-16-4-9 14-8-5q-6-3-7 5l2 10-12 6z"/>
+  <path stroke="#fafce1" opacity=".6" stroke-width="1.5" d="m279 69-8-2m-20 29-12-7"/>
+  <!-- Vest and forward lean -->
+  <path fill="url(#ink)" d="M219 88q8 17 27 23l-15 41q-6 13-23 30l-20 37-77-16 27-19 26-50q13-28 55-46z"/>
+  <path fill="#fafce1" opacity=".8" d="m132 190 74-34-27 23-34 14zm11 9 54-19-9 9-20 12z"/>
+  <path stroke="#f1ffd7" stroke-width="3" d="M217 90q-2 17 22 27"/>
+  <!-- Elbow swing and hand -->
+  <path fill="#101713" d="M207 111q9 21-17 30l-51 7-32 41-5 18-8 7-2-12-8 12-7-8 4-17 14-10 28-57q3-6 16-10l44-10q19-4 24 9z"/>
+  <path fill="url(#screen)" d="m114 153 12-28 48-13-15 11-25 5zM224 251l22-12v24l-8-14z"/>
+  <path fill="#faffdf" d="m100 168 13 7-4 7-13-7z"/>
+  <path fill="#ffffff" opacity=".77" d="m71 244 139-47-22 14zM0 315l196-56-74 27z"/>
+</svg>

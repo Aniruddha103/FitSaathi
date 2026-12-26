@@ -1,41 +1,71 @@
+"""Offline API contract tests. Never call a live account."""
+import base64
+import unittest
+from unittest.mock import Mock, patch
 
-import os
-from dotenv import load_dotenv
-from sarvamai import SarvamAI
+from fastapi.testclient import TestClient
 
-# Load API key
-load_dotenv()
+import main
 
-api_key = os.getenv("SARVAM_API_KEY")
 
-if not api_key:
-    raise ValueError("SARVAM_API_KEY not found in .env")
+class TestSarvam(unittest.TestCase):
+    def setUp(self):
+        self.cloud = Mock()
+        self.patch = patch.object(main, "client", self.cloud)
+        self.patch.start()
+        self.addCleanup(self.patch.stop)
+        main.recent.clear()
+        self.api = TestClient(main.app, headers={"X-FitSaathi": "1"})
+        self.prompt = dict(text="फक्त पाच मिनिटे", minutes=10, mode="quiet", gentle=False)
 
-# Initialize Sarvam client
-client = SarvamAI(
-    api_subscription_key=api_key
-)
+    def answer(self, text):
+        self.cloud.chat.completions_v2.return_value.choices = [Mock(message=Mock(content=text))]
 
-# Make ONE API call
-response = client.chat.completions_v2(
-    model="sarvam-105b-conversations",
-    messages=[
-        {
-            "role": "system",
-            "content": (
-                "You are FitSaathi, a helpful multilingual fitness coach. "
-                "Give practical, beginner-friendly fitness guidance."
-            )
-        },
-        {
-            "role": "user",
-            "content": "Suggest a simple 3-step morning fitness routine for a beginner."
-        }
-    ],
-    max_tokens=300
-)
+    def test_intent(self):
+        self.answer('{"minutes":5,"mode":"quiet","gentle":false,"pause":false}')
+        response = self.api.post("/api/intent", json=self.prompt)
+        self.assertEqual(response.json()["minutes"], 5)
+        self.assertIn("पाच", self.cloud.chat.completions_v2.call_args.kwargs["messages"][1]["content"])
 
-# Display AI response
-print("\n========== FITSAATHI AI ==========\n")
-print(response.choices[0].message.content)
-print("\n=================================\n")
+    def test_prevent_unbounded_model_plans(self):
+        for reply in ['{"minutes":90,"mode":"quiet","gentle":true,"pause":false}', 'bad json',
+                      '{"minutes":5,"mode":"other","gentle":true,"pause":false}']:
+            self.answer(reply)
+            self.assertEqual(self.api.post("/api/intent", json=self.prompt).status_code, 502)
+
+    def test_coach(self):
+        self.answer("नमस्कार")
+        result = self.api.post("/api/coach", json=dict(question="हाय", language="Marathi",
+                               goal="Fitness", level="Beginner", history=[dict(role="user", content="test")]))
+        self.assertEqual(result.json()["reply"], "नमस्कार")
+        messages = self.cloud.chat.completions_v2.call_args.kwargs["messages"]
+        self.assertIn("Marathi", messages[0]["content"])
+        self.assertEqual(messages[1]["content"], "test")
+
+    def test_voice(self):
+        raw = base64.b64encode(b"audio").decode()
+        self.cloud.speech_to_text.transcribe.return_value.transcript = "chair"
+        response = self.api.post("/api/listen", json=dict(audio=raw, mime="audio/webm"))
+        self.assertEqual(response.json()["text"], "chair")
+        self.cloud.text_to_speech.convert.return_value.audios = [raw]
+        result = self.api.post("/api/speak", json=dict(text="हाय", language="Marathi"))
+        self.assertEqual(result.content, b"audio")
+        self.assertEqual(self.cloud.text_to_speech.convert.call_args.kwargs["language_code"], "mr-IN")
+        self.cloud.text.translate.return_value.translated_text = "हाय"
+        self.assertEqual(self.api.post("/api/translate", json=dict(text="Hi", language="Hindi")).json()["text"], "हाय")
+
+    def test_limits(self):
+        self.assertEqual(self.api.post("/api/listen", json=dict(audio="????", mime="audio/webm")).status_code, 422)
+        self.assertEqual(self.api.post("/api/intent", content="a"*40000).status_code, 413)
+        self.assertEqual(self.api.post("/api/intent", json={**self.prompt,"language":"other"}).status_code, 422)
+        self.assertEqual(TestClient(main.app).post("/api/intent", json=self.prompt).status_code, 403)
+        self.assertFalse(self.cloud.mock_calls)
+
+    def test_offline(self):
+        with patch.object(main, "client", None):
+            self.assertFalse(self.api.get("/api/status").json()["configured"])
+            self.assertEqual(self.api.post("/api/intent", json=self.prompt).status_code, 503)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,8 +1,9 @@
+import {languageNames} from "../exercises"
 
 import { useState } from 'react'
 import {
   ArrowLeft, ArrowRight, Dumbbell, HeartPulse,
-  Activity, Trophy, Check, UserRound
+  Activity, Trophy, Check
 } from 'lucide-react'
 
 export interface FitnessProfile {
@@ -19,6 +20,7 @@ export interface FitnessProfile {
 }
 
 interface Props {
+  initial?: FitnessProfile
   onComplete: (profile: FitnessProfile) => void
 }
 
@@ -44,17 +46,17 @@ const initialProfile: FitnessProfile = {
   language: 'English',
 }
 
-export default function Onboarding({ onComplete }: Props) {
+export default function Onboarding({ onComplete, initial }: Props) {
   const [step, setStep] = useState(1)
-  const [profile, setProfile] = useState<FitnessProfile>(initialProfile)
+  const [profile, setProfile] = useState<FitnessProfile>(initial ?? initialProfile)
 
-  const update = (key: keyof FitnessProfile, value: any) => {
+  const update = (key: keyof FitnessProfile, value: string | number) => {
     setProfile(prev => ({ ...prev, [key]: value }))
   }
 
   const toggleEquipment = (item: string) => {
     setProfile(prev => {
-      const selected = prev.equipment.includes(item)
+      const selected = item === "No equipment" ? [item] : prev.equipment.includes(item)
         ? prev.equipment.filter(x => x !== item)
         : [...prev.equipment.filter(x => x !== 'No equipment'), item]
 
@@ -116,7 +118,7 @@ export default function Onboarding({ onComplete }: Props) {
           </h2>
 
           <p className="mt-3 text-sm text-gray-400">
-            {step === 1 && 'We need a few basic details to personalise your experience.'}
+            {step === 1 && 'Only your name is required. Body measurements are optional and stay in this browser.'}
             {step === 2 && 'Choose the fitness goal that matters most to you.'}
             {step === 3 && 'Tell us about your experience and available equipment.'}
             {step === 4 && 'Choose a realistic schedule and your preferred language.'}
@@ -130,14 +132,14 @@ export default function Onboarding({ onComplete }: Props) {
               <span className="text-sm text-gray-300">Your name</span>
               <input
                 className={inputClass}
-                placeholder="Enter your name"
+                maxLength={32} placeholder="Enter your name"
                 value={profile.name}
                 onChange={e => update('name', e.target.value)}
               />
             </label>
 
             <label>
-              <span className="text-sm text-gray-300">Age</span>
+              <span className="text-sm text-gray-300">Age (optional)</span>
               <input
                 type="number"
                 min="13"
@@ -264,7 +266,7 @@ export default function Onboarding({ onComplete }: Props) {
             <div>
               <h3 className="mb-3 font-semibold">Workout duration</h3>
               <div className="grid grid-cols-2 gap-3">
-                {['15 minutes', '30 minutes', '45 minutes', '60 minutes'].map(time => (
+                {["3 minutes","5 minutes","10 minutes","15 minutes","20 minutes","30 minutes"].map(time => (
                   <button
                     key={time}
                     onClick={() => update('duration', time)}
@@ -283,7 +285,7 @@ export default function Onboarding({ onComplete }: Props) {
                 onChange={e => update('language', e.target.value)}
                 className={inputClass}
               >
-                {['English', 'Hindi', 'Marathi', 'Tamil', 'Telugu', 'Bengali', 'Kannada', 'Malayalam'].map(language => (
+                {languageNames.map(language => (
                   <option key={language} value={language}>{language}</option>
                 ))}
               </select>
@@ -311,21 +313,18 @@ export default function Onboarding({ onComplete }: Props) {
             disabled={
               (step === 1 && (
                 !profile.name.trim() ||
-                !profile.age ||
-                !profile.height ||
-                !profile.weight ||
-                Number(profile.age) < 13 ||
+                (!!profile.age && Number(profile.age) < 13) ||
                 Number(profile.age) > 100 ||
-                Number(profile.height) < 50 ||
+                (!!profile.height && Number(profile.height) < 50) ||
                 Number(profile.height) > 250 ||
-                Number(profile.weight) < 20 ||
+                (!!profile.weight && Number(profile.weight) < 20) ||
                 Number(profile.weight) > 350
               )) ||
               (step === 2 && !profile.goal)
             }
             className="flex items-center gap-2 rounded-xl bg-[#C5F36B] px-6 py-3 text-sm font-bold text-black transition hover:bg-[#d5ff82] disabled:cursor-not-allowed disabled:opacity-40"
           >
-            {step === 4 ? 'Create my profile' : 'Continue'}
+            {step === 4 ? (initial ? "Save settings" : "Create my profile") : 'Continue'}
             <ArrowRight size={17} />
           </button>
         </div>

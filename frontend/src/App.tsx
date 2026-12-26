@@ -1,444 +1,189 @@
-
-import { useState, useEffect } from 'react'
-import WorkoutPlan from './components/WorkoutPlan'
-import AICoach from './components/AICoach'
-import Onboarding, { type FitnessProfile } from './components/Onboarding'
+import {useEffect,useState} from 'react'
 import {
-  Activity, ArrowUpRight, Bell, CalendarDays, ChevronRight,
-  Clock3, Dumbbell, Flame, HeartPulse, Home, Menu,
-  MessageCircle, Play, Settings, Target, TrendingUp,
-  UserRound, X, Zap
+  Activity, ArrowRight, Bell, ChartNoAxesColumn, Check, Dumbbell, Flame, Globe2, House, MessageCircle,
+  Clock3, Settings2, Zap, Armchair, Footprints, Wind,
 } from 'lucide-react'
-import {
-  Area, AreaChart, CartesianGrid, ResponsiveContainer,
-  Tooltip, XAxis
-} from 'recharts'
+import WorkoutPlan from './components/WorkoutPlan'
+import Session from './components/Session'
+import AICoach from './components/AICoach'
+import Onboarding,{type FitnessProfile} from './components/Onboarding'
+import {clock,languageNames,languages,modeKeys,modes,type Plan} from './exercises'
+import {dateKey,read,stats,type Entry} from './training'
+import './dashboard.css'
 
-const activityData = [
-  { day: 'Mon', minutes: 30 },
-  { day: 'Tue', minutes: 45 },
-  { day: 'Wed', minutes: 20 },
-  { day: 'Thu', minutes: 55 },
-  { day: 'Fri', minutes: 40 },
-  { day: 'Sat', minutes: 65 },
-  { day: 'Sun', minutes: 35 },
+const nav=[
+  {name:'Today',icon:House},{name:'Workouts',icon:Dumbbell},
+  {name:'Progress',icon:ChartNoAxesColumn},{name:'AI Coach',icon:MessageCircle},
 ]
-
-const workouts = [
-  { name: 'Upper Body Strength', type: 'Strength', time: '25 min', level: 'Beginner', icon: Dumbbell },
-  { name: 'Morning Cardio', type: 'Cardio', time: '15 min', level: 'Easy', icon: HeartPulse },
-  { name: 'Full Body Mobility', type: 'Recovery', time: '12 min', level: 'Easy', icon: Activity },
-]
-
-const navItems = [
-  { name: 'Overview', icon: Home },
-  { name: 'My Workouts', icon: Dumbbell },
-  { name: 'Progress', icon: TrendingUp },
-  { name: 'AI Coach', icon: MessageCircle },
-]
-
-function App() {
-  
-
-const [active, setActive] = useState('Overview')
-  const [started, setStarted] = useState(false)
-  const [menuOpen, setMenuOpen] = useState(false)
-
-  const [showAICoach, setShowAICoach] = useState(false)
-  const [showWorkoutPlan, setShowWorkoutPlan] = useState(false)
-  const [showWorkoutSession, setShowWorkoutSession] = useState(false)
-  
-  useEffect(() => {
-  // Create an initial FitSaathi history entry
-  window.history.pushState({ fitsaathi: true }, '', window.location.href)
-
-  const handlePopState = () => {
-    // Return to the dashboard when browser Back is pressed
-    setShowWorkoutPlan(false)
-    setShowWorkoutSession(false)
-    setShowAICoach(false)
-    setActive('Overview')
-
-    // Keep the user inside FitSaathi
-    window.history.pushState(
-      { fitsaathi: true },
-      '',
-      window.location.href
-    )
-  }
-
-  window.addEventListener('popstate', handlePopState)
-
-  return () => {
-    window.removeEventListener('popstate', handlePopState)
-  }
-}, [])
-
-  const [profile, setProfile] = useState<FitnessProfile | null>(() => {
-    try {
-      const savedProfile = localStorage.getItem('fitsaathi_profile')
-      return savedProfile
-        ? JSON.parse(savedProfile) as FitnessProfile
-        : null
-    } catch {
-      return null
-    }
-  })
-
-  // Onboarding
-  if (!profile) {
-    return (
-      <Onboarding
-        onComplete={(data) => {
-          localStorage.setItem('fitsaathi_profile', JSON.stringify(data))
-          setProfile(data)
-        }}
-      />
-    )
-  }
-
-  // Workout Plan
-  if (showWorkoutPlan) {
-    return (
-      <WorkoutPlan
-        profile={profile}
-        onBack={() => {
-          setShowWorkoutPlan(false)
-          setActive('Overview')
-        }}
-        onStartWorkout={() => {
-          setShowWorkoutPlan(false)
-          setShowWorkoutSession(true)
-        }}
-      />
-    )
-  }
-
-  // Workout Session
-  if (showWorkoutSession) {
-    return (
-      <div className="min-h-screen bg-vyam-bg text-white flex flex-col items-center justify-center p-6">
-        <h1 className="text-3xl font-bold mb-3">Workout Session</h1>
-        <p className="text-vyam-muted mb-6">
-          Your workout session will be built next.
-        </p>
-        <button
-          onClick={() => {
-            setShowWorkoutSession(false)
-            setShowWorkoutPlan(true)
-          }}
-          className="bg-vyam-lime text-black px-5 py-3 rounded-xl font-semibold"
-        >
-          Back to Workout Plan
-        </button>
-      </div>
-    )
-  }
-
-  // AI Coach
-  if (showAICoach) {
-    return (
-      <AICoach
-        profile={profile}
-        onBack={() => {
-          setShowAICoach(false)
-          setActive('Overview')
-        }}
-      />
-
-      
-    )
-
-    
-
+const routes=[...nav.map(x=>x.name),'Settings','Session','Notifications']
+const icons={quiet:Wind,desk:Armchair,strength:Dumbbell,cardio:Footprints}
+const guest:FitnessProfile={name:'',age:'',weight:'',height:'',days:3,level:'Beginner',language:'English',
+  equipment:['No equipment'],duration:'5 minutes',goal:'General Fitness'}
+function currentPage(){
+  const hash=location.hash.slice(1).replaceAll('%20',' ')
+  if(hash==='My Workouts'||hash==='Library')return 'Workouts'
+  return routes.includes(hash)?hash:'Today'
 }
-  return (
-    <div className="min-h-screen bg-vyam-bg text-white">
-      <div className="flex min-h-screen">
-
-        {/* Sidebar */}
-        <aside className={`${menuOpen ? 'translate-x-0' : '-translate-x-full'} fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-white/10 bg-[#0c120e] p-6 transition-transform duration-300 md:static md:translate-x-0`}>
-          <div className="mb-12 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-vyam-lime text-black">
-                <Zap size={23} fill="currentColor" />
-              </div>
-              <div>
-                <h1 className="text-xl font-black tracking-tight">FitSaathi<span className="text-vyam-lime">.</span></h1>
-                <p className="text-[10px] uppercase tracking-[3px] text-vyam-muted">AI FITNESS</p>
-              </div>
-            </div>
-            <button className="md:hidden" onClick={() => setMenuOpen(false)}>
-              <X />
-            </button>
-          </div>
-
-          <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-vyam-muted">Workspace</p>
-          <nav className="space-y-2">
-            {navItems.map(item => {
-              const Icon = item.icon
-              return (
-                <button
-                  key={item.name}
-                  onClick={() => {
-  setActive(item.name)
-  setMenuOpen(false)
-
-  if (item.name === 'AI Coach') {
-    setShowAICoach(true)
-  }
-
-  if (item.name === 'My Workouts') {
-    setShowWorkoutPlan(true)
-  }
-}}
-                  className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm transition ${
-                    active === item.name
-                      ? 'bg-vyam-lime font-semibold text-black'
-                      : 'text-gray-400 hover:bg-white/5 hover:text-white'
-                  }`}
-                >
-                  <Icon size={19} />
-                  {item.name}
-                  {item.name === 'AI Coach' && (
-                    <span className="ml-auto h-2 w-2 rounded-full bg-vyam-lime" />
-                  )}
-                </button>
-              )
-            })}
-          </nav>
-
-          <div className="mt-auto">
-            <div className="mb-5 rounded-2xl border border-vyam-lime/20 bg-vyam-lime/5 p-4">
-              <div className="mb-2 flex items-center gap-2 text-vyam-lime">
-                <Flame size={17} />
-                <span className="text-sm font-semibold">Stay consistent</span>
-              </div>
-              <p className="text-xs leading-5 text-gray-400">
-                Small steps every day create big changes.
-              </p>
-            </div>
-            <button className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm text-gray-400 hover:bg-white/5">
-              <Settings size={19} /> Settings
-            </button>
-            <div className="mt-4 flex items-center gap-3 border-t border-white/10 pt-5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#27352a]">
-                <UserRound size={20} className="text-vyam-lime" />
-              </div>
-              <div>
-                <p className="text-sm font-semibold">{profile.name}</p>
-                <p className="text-xs text-vyam-muted">
-                  {profile.goal} · {profile.level}
-                </p>
-              </div>
-            </div>
-          </div>
-        </aside>
-
-        {menuOpen && (
-          <button
-            aria-label="Close navigation"
-            onClick={() => setMenuOpen(false)}
-            className="fixed inset-0 z-40 bg-black/60 md:hidden"
-          />
-        )}
-
-        {/* Main content */}
-        <main className="min-w-0 flex-1 px-5 py-6 sm:px-8 lg:px-10">
-
-          {/* Header */}
-          <header className="mb-9 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <button className="md:hidden" onClick={() => setMenuOpen(true)}>
-                <Menu />
-              </button>
-              <div>
-                              <p className="text-xs text-vyam-muted">
-                YOUR FITNESS JOURNEY
-              </p>
-              <h2 className="mt-1 text-xl font-bold sm:text-2xl">
-                Welcome back, {profile.name}
-              </h2>
-                <h2 className="mt-1 text-xl font-bold sm:text-2xl">{active}</h2>
-              </div>
-            </div>
-            <button className="rounded-xl border border-white/10 p-3 text-gray-400 hover:bg-white/5">
-              <Bell size={19} />
-            </button>
-          </header>
-
-          {active === 'Overview' ? (
-            <>
-              {/* Hero */}
-              <section className="relative mb-7 overflow-hidden rounded-3xl bg-vyam-lime p-6 text-[#111810] sm:p-9">
-                <div className="relative z-10 max-w-lg">
-                  <span className="rounded-full bg-black/10 px-3 py-1 text-xs font-semibold">
-                    YOUR PERSONAL FITNESS SPACE
-                  </span>
-                  <h2 className="mt-5 text-3xl font-black leading-tight sm:text-4xl">
-                    Build strength.<br />Build consistency.
-                  </h2>
-                 
-<p className="mt-3 max-w-sm text-sm text-black/65">
-  Your fitness journey starts with one small step. Let's make today count.
-</p>
-
-<div className="mt-6 flex flex-wrap gap-3">
-
-  <button
-    onClick={() => setShowWorkoutPlan(true)}
-    className="flex items-center gap-2 rounded-xl bg-[#111810] px-5 py-3 text-sm font-bold text-white transition hover:bg-black"
-  >
-    <Dumbbell size={16} />
-    View Workout Plan
-  </button>
-
-  <button
-    onClick={() => setShowAICoach(true)}
-    className="flex items-center gap-2 rounded-xl border border-black/20 px-5 py-3 text-sm font-bold text-black transition hover:bg-black/10"
-  >
-    <MessageCircle size={16} />
-    Talk to AI Coach
-  </button>
-
-</div>
-
-                </div>
-                <div className="pointer-events-none absolute -right-10 -top-10 h-64 w-64 rounded-full border-[35px] border-black/5 sm:right-10 sm:top-0" />
-                <div className="pointer-events-none absolute bottom-[-80px] right-20 h-52 w-52 rounded-full bg-black/5" />
-                <Zap className="absolute bottom-5 right-8 h-24 w-24 text-black/10 sm:right-24 sm:h-36 sm:w-36" />
-              </section>
-
-              {/* Statistics */}
-              <section className="mb-7 grid grid-cols-2 gap-4 xl:grid-cols-4">
-                {[
-                  { label: 'Active minutes', value: '290', unit: 'min', icon: Clock3, change: '+12%' },
-                  { label: 'Workout streak', value: '5', unit: 'days', icon: Flame, change: 'Keep it up' },
-                  { label: 'Workouts done', value: '12', unit: 'sessions', icon: Dumbbell, change: '+3 this week' },
-                  { label: 'Weekly goal', value: '75', unit: '%', icon: Target, change: '3 of 4 days' },
-                ].map(stat => {
-                  const Icon = stat.icon
-                  return (
-                    <div key={stat.label} className="rounded-2xl border border-white/10 bg-vyam-card p-5">
-                      <div className="mb-4 flex items-center justify-between">
-                        <span className="text-xs text-vyam-muted">{stat.label}</span>
-                        <Icon size={18} className="text-vyam-lime" />
-                      </div>
-                      <div className="flex items-baseline gap-1">
-                        <span className="text-3xl font-bold">{stat.value}</span>
-                        <span className="text-xs text-vyam-muted">{stat.unit}</span>
-                      </div>
-                      <p className="mt-2 text-xs text-vyam-lime">{stat.change}</p>
-                    </div>
-                  )
-                })}
-              </section>
-
-              {/* Chart and Goal */}
-              <section className="mb-7 grid gap-5 lg:grid-cols-3">
-                <div className="rounded-2xl border border-white/10 bg-vyam-card p-5 lg:col-span-2">
-                  <div className="mb-5 flex items-center justify-between">
-                    <div>
-                      <h3 className="font-bold">Activity overview</h3>
-                      <p className="mt-1 text-xs text-vyam-muted">Your weekly workout activity</p>
-                    </div>
-                    <span className="rounded-lg bg-white/5 px-3 py-2 text-xs text-gray-300">This week</span>
-                  </div>
-                  <div className="h-52 w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={activityData}>
-                        <defs>
-                          <linearGradient id="limeGradient" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#c5f36b" stopOpacity={0.3} />
-                            <stop offset="100%" stopColor="#c5f36b" stopOpacity={0} />
-                          </linearGradient>
-                        </defs>
-                        <CartesianGrid stroke="#ffffff0d" vertical={false} />
-                        <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fill: '#87928a', fontSize: 12 }} />
-                        <Tooltip contentStyle={{ background: '#172019', border: '1px solid #344438', borderRadius: 12 }} />
-                        <Area type="monotone" dataKey="minutes" stroke="#c5f36b" strokeWidth={3} fill="url(#limeGradient)" />
-                      </AreaChart>
-                    </ResponsiveContainer>
-                  </div>
-                </div>
-
-                <div className="rounded-2xl border border-white/10 bg-vyam-card p-5">
-                  <h3 className="font-bold">Weekly goal</h3>
-                  <p className="mt-1 text-xs text-vyam-muted">You're making progress</p>
-                  <div className="my-7 flex items-center justify-center">
-                    <div className="relative flex h-36 w-36 items-center justify-center rounded-full"
-                      style={{ background: 'conic-gradient(#c5f36b 0% 75%, #263029 75% 100%)' }}>
-                      <div className="flex h-28 w-28 flex-col items-center justify-center rounded-full bg-vyam-card">
-                        <span className="text-3xl font-bold">75%</span>
-                        <span className="text-xs text-vyam-muted">completed</span>
-                      </div>
-                    </div>
-                  </div>
-                  <p className="text-center text-sm text-gray-300">3 of 4 workout days completed</p>
-                  <div className="mt-5 flex items-center justify-center gap-2 text-xs text-vyam-lime">
-                    <TrendingUp size={15} /> You're on track
-                  </div>
-                </div>
-              </section>
-
-              {/* Workouts */}
-              <section className="mb-8">
-                <div className="mb-4 flex items-center justify-between">
-                  <div>
-                    <h3 className="text-lg font-bold">Recommended for you</h3>
-                    <p className="mt-1 text-xs text-vyam-muted">Choose a session for today</p>
-                  </div>
-                  <button onClick={() => setActive('My Workouts')} className="flex items-center gap-1 text-xs font-semibold text-vyam-lime">
-                    View all <ArrowUpRight size={15} />
-                  </button>
-                </div>
-                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                  {workouts.map(workout => {
-                    const Icon = workout.icon
-                    return (
-                      <div key={workout.name} className="rounded-2xl border border-white/10 bg-vyam-card p-5 transition hover:border-vyam-lime/40">
-                        <div className="mb-5 flex items-center justify-between">
-                          <div className="rounded-xl bg-vyam-lime/10 p-3 text-vyam-lime">
-                            <Icon size={22} />
-                          </div>
-                          <span className="rounded-full bg-white/5 px-3 py-1 text-[10px] text-gray-400">{workout.level}</span>
-                        </div>
-                        <h4 className="font-bold">{workout.name}</h4>
-                        <div className="mt-3 flex items-center gap-4 text-xs text-vyam-muted">
-                          <span>{workout.type}</span>
-                          <span className="flex items-center gap-1"><Clock3 size={13} /> {workout.time}</span>
-                        </div>
-                        <button onClick={() => setStarted(true)} className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 py-3 text-xs font-semibold hover:bg-vyam-lime hover:text-black">
-                          <Play size={14} /> Start workout
-                        </button>
-                      </div>
-                    )
-                  })}
-                </div>
-              </section>
-            </>
-          ) : (
-            <section className="rounded-3xl border border-white/10 bg-vyam-card p-8">
-              <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-vyam-lime/10 text-vyam-lime">
-                {active === 'AI Coach' ? <MessageCircle size={28} /> : active === 'Progress' ? <TrendingUp size={28} /> : <Dumbbell size={28} />}
-              </div>
-              <h2 className="text-2xl font-bold">{active}</h2>
-              <p className="mt-2 max-w-lg text-sm leading-6 text-vyam-muted">
-                This section is part of our next development milestone. We'll implement it with real user data and AI functionality.
-              </p>
-              <button onClick={() => setActive('Overview')} className="mt-6 flex items-center gap-2 rounded-xl bg-vyam-lime px-5 py-3 text-sm font-bold text-black">
-                Back to overview <ChevronRight size={17} />
-              </button>
-            </section>
-          )}
-
-          <footer className="border-t border-white/10 py-6 text-center text-xs text-vyam-muted">
-            FitSaathi AI · Your fitness journey, intelligently guided.
-          </footer>
-        </main>
-      </div>
+function defaultPlan(profile:FitnessProfile,last?:Entry):Plan{
+  const strength=['Build Strength','Muscle Gain'].includes(profile.goal)
+  return {mode:strength?'strength':profile.goal==='Weight Loss'?'cardio':'quiet',
+    minutes:Math.min(30,parseInt(profile.duration)||5),gentle:last?.effort==='hard'}
+}
+function Week({log,goal,open}:{log:Entry[];goal:number;open?:()=>void}){
+  const {activityData,completed,minutes,percent,streak}=stats(log,goal)
+  const today=activityData.findIndex(d=>d.today)
+  return <section className="week paper">
+    <div className="weekly">
+      <div className="row"><h3>This week</h3><strong>{completed} / {goal} days</strong></div>
+      <div className="meter"><i style={{width:percent+'%'}}/></div>
+      <div className="days">{activityData.map(({day,done,seconds},i)=>
+        <div key={day} title={day+' · '+clock(seconds)} className={(done?'hit ':'')+(today===i?'today':'')}>
+          <span>{day}</span><b>{done?<Check size={15}/>:today===i?'•':''}</b>
+        </div>)}</div>
     </div>
-  )
+    <div className="metrics">
+      <div><Clock3/><b>{minutes}</b><span>Minutes this week</span></div>
+      <div><Flame/><b>{streak}</b><span>Day streak</span></div>
+      <div><Activity/><b>{log.length}</b><span>Sessions total</span></div>
+    </div>
+    {open&&<button className="icon-btn" aria-label="View progress" onClick={open}><ArrowRight/></button>}
+  </section>
 }
-
+function App(){
+  const [profile,setProfile]=useState(()=>read<FitnessProfile>('fitsaathi_profile',guest))
+  const [log,setLog]=useState(()=>read<Entry[]>('fitsaathi_sessions',[]))
+  const [plan,setPlan]=useState<Plan>(()=>defaultPlan(profile,log[0]))
+  const [page,setPage]=useState(currentPage)
+  const [session,setSession]=useState<Plan|null>(null)
+  const [cloud,setCloud]=useState(false)
+  const [error,setError]=useState('')
+  const [saved,setSaved]=useState(false)
+  const [day,setDay]=useState(dateKey)
+  useEffect(()=>{
+    function update(){
+      setPage(currentPage())
+      window.scrollTo(0,0)
+      if(currentPage()!=='Session')setSession(null)
+    }
+    window.addEventListener('hashchange',update)
+    const controller=new AbortController()
+    async function status(){
+      setDay(dateKey())
+      if(location.protocol==='file:')return
+      try{
+        const response=await fetch('/api/status',{signal:controller.signal})
+        const json=await response.json()
+        setCloud(json.configured===true)
+      }catch{if(!controller.signal.aborted)setCloud(false)}
+    }
+    void status()
+    const id=setInterval(status,60000)
+    window.addEventListener('focus',status)
+    return ()=>{
+      controller.abort()
+      clearInterval(id)
+      window.removeEventListener('focus',status)
+      window.removeEventListener('hashchange',update)
+    }
+  },[])
+  function store(key:string,data:unknown){
+    try{localStorage.setItem(key,JSON.stringify(data))}
+    catch{setError('Storage is unavailable. Changes will last only in this tab.')}
+  }
+  function go(to:string,replace=false){
+    if(to!=='Progress')setSaved(false)
+    if(replace)location.replace('#'+to)
+    else location.hash=to
+    setPage(to)
+    window.scrollTo(0,0)
+  }
+  function saveProfile(p:FitnessProfile){
+    store('fitsaathi_profile',p)
+    setProfile(p)
+  }
+  function save(entry:Entry){
+    const next=[entry,...log]
+    store('fitsaathi_sessions',next)
+    setLog(next)
+    setSession(null)
+    setSaved(true)
+    setPlan({...plan,gentle:entry.effort==='hard'})
+    go('Progress',true)
+  }
+  function start(){
+    setSession(plan)
+    go('Session')
+  }
+  const home=()=>go('Today')
+  const today=log.find(x=>x.day===day)
+  const current=page==='Session'&&!session?'Today':page
+  if(current==='Session'&&session)return <Session plan={session} language={profile.language} cloud={cloud} save={save}
+    exit={()=>{setSession(null);go('Today',true)}}/>
+  if(current==='AI Coach')return <AICoach profile={profile} onBack={home} cloud={cloud}
+    session={modes[plan.mode].name+', '+plan.minutes+' min, '+(plan.gentle?'30s':'20s')+' rest per minute'}/>
+  if(current==='Settings')return <div>
+    <button className="back-edit" onClick={home}>← Cancel changes</button>
+    <Onboarding initial={profile} onComplete={p=>{saveProfile(p);setPlan(defaultPlan(p,log[0]));home()}}/>
+  </div>
+  const name=profile.name.trim().split(' ')[0]
+  return <div className="app">
+    <header className="top">
+      <div className="frame">
+        <button className="brand" onClick={home}><span><Zap fill="currentColor" size={21}/></span>FitSaathi<span>.</span></button>
+        <nav>{nav.map(({name,icon:Icon})=><button key={name} onClick={()=>go(name)} aria-current={current===name?'page':undefined}><Icon size={17}/>{name}</button>)}</nav>
+        <div className="account">
+          <label className="language"><Globe2 size={16}/>
+            <select aria-label="Coach language" value={profile.language} onChange={e=>saveProfile({...profile,language:e.target.value})}>
+              {languageNames.map((lang,i)=><option key={lang} value={lang}>{languages[i]}</option>)}
+            </select>
+          </label>
+          <button className="icon-btn" aria-label="Notifications" onClick={()=>go('Notifications')}><Bell size={18}/></button>
+          <button className="profile" aria-label="Settings" title="Profile and settings" onClick={()=>go('Settings')}>{name?name[0].toUpperCase():<Settings2 size={18}/>}</button>
+        </div>
+      </div>
+    </header>
+    <main className="frame body">
+      {error&&<div className="notice">{error}</div>}
+      <div className="intro">
+        <div><p className="eyebrow">{new Date(day+"T12:00:00").toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'}).toUpperCase()}</p>
+          <h1>{current==='Today'?(name?'Ready, '+name+'?':'Make time to move.') :current==='Progress'?'Your progress':current==='Workouts'?'Choose a workout':current}</h1>
+        </div>
+        <div className="status" title={cloud?'Server key configured':'Set SARVAM_API_KEY on the server to enable voice'}><i className={cloud?'on':''}/>{cloud?'Sarvam AI':'Local mode'}</div>
+      </div>
+      {current==='Today'&&<>
+        <WorkoutPlan profile={profile} plan={plan} update={setPlan} start={start} cloud={cloud} lastHard={log[0]?.effort==='hard'}/>
+        <Week log={log} goal={profile.days} open={()=>go('Progress')}/>
+        <div className="row shortcuts">
+          <button onClick={()=>go('Settings')}><Settings2/>{profile.name?'Edit preferences':'Personalise your profile'}</button>
+          <button onClick={()=>go('AI Coach')}><MessageCircle/>Ask your coach <ArrowRight/></button>
+        </div>
+      </>}
+      {current==='Workouts'&&<div className="catalog">{modeKeys.map((key,i)=>{
+        const Icon=icons[key]
+        const minutes=[5,3,10,8][i]
+        return <section key={key} className={'paper '+key}><Icon size={34}/><h2>{modes[key].name}</h2>
+          <p>{modes[key].note} · {minutes} min</p>
+          <p className="muted">{['Keep the room quiet while your roommate sleeps.','Take a seated break between study sessions.','Use a wall for a short strength circuit.','Move in place between classes.'][i]}</p>
+          <button className="primary" onClick={()=>{setPlan({mode:key,minutes,gentle:key==='desk'||log[0]?.effort==='hard'});home()}}>Use this plan <ArrowRight size={16}/></button>
+        </section>
+      })}</div>}
+      {current==='Progress'&&<>
+        {saved&&<div className="notice" role="status">{error?'Session recorded in this tab.':'Workout saved.'} {log[0]?.effort==='hard'?'Your next session has more rest.':''}</div>}
+        <Week log={log} goal={profile.days}/>
+        <section className="paper history">
+          <h2>Session history</h2>
+          {!log.length&&<p className="muted">Finish a workout and rate your effort to log your first session.</p>}
+          {log.map((x,i)=><div className="row" key={i}><div><strong>{x.name}</strong><p className="muted">{x.day} · {x.count} {x.count===1?'move':'moves'}{x.effort?' · '+(x.effort==='right'?'Just right':x.effort):''}</p></div><b>{clock(x.seconds)}</b></div>)}
+          <button className="primary" onClick={home}>Plan a workout <ArrowRight size={16}/></button>
+        </section>
+      </>}
+      {current==='Notifications'&&<section className="paper history">
+        <h2>{today?'Workout saved · '+today.name:'Your session is ready'}</h2>
+        <p>{today?'Today counts toward your weekly goal.':modes[plan.mode].name+' · '+plan.minutes+' minutes'}</p>
+        <button className="primary" onClick={()=>go(today?'Progress':'Today')}>{today?'Check progress':'Review session'}<ArrowRight size={16}/></button>
+      </section>}
+      <footer>{cloud?'Voice and text requests go to Sarvam. Your workout history stays in this browser.':'Local workouts work without an API key. Connect Sarvam for voice, translation and AI coaching.'}</footer>
+    </main>
+  </div>
+}
 export default App

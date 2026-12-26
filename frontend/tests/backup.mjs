@@ -17,3 +17,11 @@ test('wrong key, edits, invalid profile or malformed code fail',async()=>{
   await assert.rejects(decrypt(invalid.code,invalid.body.data))
   assert.throws(()=>parseCode('bad'))
 })
+test('autosave keeps the recovery code and encrypts each update separately',async()=>{
+  const original=await encrypt(sample)
+  const next={...sample,log:[]}
+  const update=await encrypt(next,original.code)
+  assert.equal(original.code,update.code)
+  assert.notEqual(update.body.data,(await encrypt(next,original.code)).body.data)
+  assert.deepEqual(await decrypt(original.code,update.body.data),next)
+})

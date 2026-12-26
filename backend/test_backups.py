@@ -36,6 +36,15 @@ class BackupTests(unittest.TestCase):
         self.assertTrue(self.call("remove").json()["removed"])
         self.assertEqual(self.call("load").status_code, 404)
 
+    def test_versioned_update(self):
+        old = self.call("save", data=self.data).json()["revision"]
+        data = base64.b64encode(b"updated ciphertext" * 4).decode()
+        new = self.call("update", revision=old, data=data).json()["revision"]
+        self.assertNotEqual(new, old)
+        self.assertEqual(self.call("update", revision=old, data=self.data).status_code, 409)
+        self.assertEqual(self.call("load").json()["data"], data)
+        self.assertEqual(self.call("update", token="c"*48, revision=new, data=data).status_code, 404)
+
     def test_validation(self):
         self.assertEqual(self.call("save", data="!"*80).status_code, 422)
         self.assertEqual(self.call("save", data="a"*930000).status_code, 413)

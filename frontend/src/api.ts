@@ -1,9 +1,10 @@
 export async function request(path:string, body:unknown, signal?:AbortSignal) {
+  const timeout=AbortSignal.timeout(path==='coach'||path==='roman'?45000:24000)
   const response=await fetch('/api/'+path,{
     method:'POST',
     headers:{'Content-Type':'application/json','X-FitSaathi':'1'},
     body:JSON.stringify(body),
-    signal:signal?AbortSignal.any([signal,AbortSignal.timeout(24000)]):AbortSignal.timeout(24000),
+    signal:signal?AbortSignal.any([signal,timeout]):timeout,
   })
   if (!response.ok) {
     const messages:Record<number,string>={

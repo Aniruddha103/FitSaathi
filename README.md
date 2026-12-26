@@ -22,6 +22,13 @@ Other examples include a seated study break in Hindi and an English low-energy r
 | Sarvam 105B Conversations | Converts the request to a validated duration, routine, rest preference and pause flag. Also handles contextual follow-up questions. | [API](backend/main.py) |
 | Sarvam Translate | Translates exercise cues for languages without built-in text | [Session](frontend/src/components/Session.tsx) |
 | Bulbul v3 | Reads exercise cues and coach replies aloud | [Coach](frontend/src/components/AICoach.tsx) |
+| Language Identification | Matches a reply to the detected message language, with a preference fallback | [Coach](frontend/src/components/AICoach.tsx) |
+| Transliteration | Shows the pronunciation of an Indic reply in Roman script on demand | [Coach](frontend/src/components/AICoach.tsx) |
+| Decisions API · Sarvam Prism | Suggests a workout style from the latest question. Low-confidence matches are withheld. | [API](backend/main.py) |
+
+### Voice demo
+
+In AI Coach, leave **Match my message language** enabled. Speak or type “मला खुर्चीवर बसून तीन मिनिटे व्यायाम करायचा आहे.” Send the reviewed text. Check the detected language under the reply, then try **Listen** and **Roman script**. Tap **Find a workout with Prism** to submit that question for a style suggestion. Review duration and movements on Today before starting. Style matching is optional and uses a 0.75 confidence threshold. The app reads durations locally for this shortcut.
 
 The coach language selector covers English, Marathi, Hindi, Tamil, Telugu, Bengali, Kannada, Malayalam, Gujarati, Punjabi and Odia. The interface is in English. Local mode supports simple keywords and built-in cues in English, Marathi and Hindi. The local text coach uses rules to suggest a plan, change rest intervals and explain progress. Select **Review this plan** to apply a suggestion. Voice, other translations and open-ended coaching require a server key and network access.
 
@@ -64,7 +71,11 @@ This is a local hackathon build. The server includes payload limits and a shared
 
 ## Optional SQLite backups
 
-From **Progress → Backup and restore**, choose **Create encrypted backup**. Save the recovery code privately before leaving the screen. On a second browser connected to the same backend, paste it into **Recovery code**, preview the snapshot, then confirm replacement of the local profile and workout history. To remove a snapshot, preview it and choose **Delete server copy**. New workouts stay local until you make another backup.
+From **Progress → Backup and restore**, choose **Create encrypted backup**. Save the recovery code privately before leaving the screen. On a second browser connected to the same backend, paste it into **Recovery code**, preview the snapshot, then confirm replacement of the local profile and workout history. To remove a snapshot, preview it and choose **Delete server copy**. Manual backups remain separate from subsequent changes.
+
+For ongoing saves on a private device, choose **Progress → Enable automatic saves** instead. Copy the recovery code and keep it private. While enabled, the app remembers it on that browser and updates one encrypted SQLite record after a profile change or workout. Check the last saved time in Progress. If the connection fails, use **Save now** to retry. A stale update cannot overwrite a newer server revision.
+
+To restore or delete the server copy on the original browser, keep the recovery code, turn off automatic saves and paste the code into Backup and restore. Turning off automatic saves forgets the local code and preserves the server copy. Restoring on another device is manual.
 
 The browser encrypts each snapshot with Web Crypto AES-GCM. The recovery code includes a lookup token and a separate decryption key. Only the lookup token and ciphertext are submitted. Losing the code prevents recovery. Anyone who has the code can access the snapshot. Use HTTPS or localhost. Backups work independently of Sarvam.
 

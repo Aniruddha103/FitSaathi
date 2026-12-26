@@ -47,3 +47,14 @@ class RoundTrip(unittest.TestCase):
                 restored = self.browser("decrypt(value.code, value.data)",
                                         {"code": sealed["code"], "data": result.json()["data"]})
                 self.assertEqual(restored, snapshot)
+                snapshot["log"].append(dict(day="2026-12-27", name="Chair reset", seconds=180, count=3))
+                updated = self.browser("encrypt(value.snapshot, value.code)",
+                                       {"snapshot":snapshot, "code":sealed["code"]})
+                with TestClient(main.app, headers=headers) as updater:
+                    change = updater.post("/api/backups/update", json={
+                        **updated["body"], "revision":result.json()["revision"]})
+                    self.assertEqual(change.status_code, 200)
+                    current = updater.post("/api/backups/load", json={"token":sealed["body"]["token"]})
+                restored = self.browser("decrypt(value.code, value.data)",
+                                        {"code": sealed["code"], "data": current.json()["data"]})
+                self.assertEqual(restored, snapshot)

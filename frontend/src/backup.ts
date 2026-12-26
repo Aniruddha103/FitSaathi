@@ -12,9 +12,12 @@ export function parseCode(code:string){
   return {token,key:Uint8Array.from(key.match(/../g)!,x=>parseInt(x,16))}
 }
 
-export async function encrypt(snapshot:Snapshot){
-  const token=hex(crypto.getRandomValues(new Uint8Array(24)))
-  const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},true,['encrypt','decrypt'])
+export async function encrypt(snapshot:Snapshot, existing?:string){
+  const saved=existing?parseCode(existing):null
+  const token=saved?.token??hex(crypto.getRandomValues(new Uint8Array(24)))
+  const key=saved
+    ?await crypto.subtle.importKey('raw',saved.key,'AES-GCM',true,['encrypt'])
+    :await crypto.subtle.generateKey({name:'AES-GCM',length:256},true,['encrypt','decrypt'])
   const iv=crypto.getRandomValues(new Uint8Array(12))
   const plain=new TextEncoder().encode(JSON.stringify(snapshot))
   if(plain.length>674960)throw Error('Backup exceeds the server limit.')

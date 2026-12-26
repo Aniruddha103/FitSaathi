@@ -50,3 +50,11 @@ test('local coach can hand off a plan or adjust rest without cloud access',()=>{
   assert.equal(localCoach('more rest',proposed.plan,'English').plan.gentle,true)
   assert.equal(localCoach('exercise with pain',plan,'Hindi').plan,undefined)
 })
+test('greetings are short and plans include formatted movement instructions',()=>{
+  const hello=localCoach('hi',plan,'English').reply
+  assert.match(hello,/Hi!/)
+  const workout=localCoach('5 minutes in my hostel',plan,'English').reply
+  assert.match(workout,/## Start here/)
+  assert.match(workout,/1\. \*\*Shoulder rolls/)
+  assert.ok(workout.length>hello.length)
+})

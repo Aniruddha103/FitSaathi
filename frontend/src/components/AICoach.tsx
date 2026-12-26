@@ -3,7 +3,7 @@ import {ArrowLeft,AudioLines,LoaderCircle,Send,Trash2,Zap} from 'lucide-react'
 import {Component,type ReactNode} from 'react'
 import type {FitnessProfile} from './Onboarding'
 import {localCoach} from '../localCoach'
-import type {Plan} from '../exercises'
+import {caution,localRequest,modes,type Mode,type Plan} from '../exercises'
 import {ask} from '../api'
 import {Dictate,Listen} from './Voice'
 
@@ -15,7 +15,73 @@ interface Props{
   cloud:boolean
   onBack:()=>void
 }
-type Message={role:'assistant'|'user';content:string}
+type Message={role:'assistant'|'user';content:string;language?:string;detected?:boolean}
+
+function Answer({text}:{text:string}){
+  function inline(line:string){
+    return line.split(/(\*\*[^*]+\*\*)/g).map((part,i)=>
+      i%2?<strong key={i}>{part.slice(2,-2)}</strong>:part)
+  }
+  return <div className="answer">{text.split(/\r?\n/).map((line,i)=>{
+    const value=line.trim()
+    if(!value||value==='---')return null
+    if(/^#{1,4}\s/.test(value))return <h3 key={i}>{inline(value.replace(/^#+\s*/,''))}</h3>
+    const step=value.match(/^(?:(\d{1,3})[.)]|[-•*])\s+(.+)/)
+    if(step)return <div key={i} className="coach-step"><b>{step[1]||'•'}</b><div>{inline(step[2])}</div></div>
+    return <p key={i}>{inline(value)}</p>
+  })}</div>
+}
+
+function ReplyTools({content,language,detected}:Message){
+  const [part,setPart]=useState(0)
+  const sections=content.match(/[\s\S]{1,1600}(?:\s+|$)|[\s\S]{1,1600}/gu)??[content]
+  const [roman,setRoman]=useState('')
+  const [busy,setBusy]=useState(false)
+  const [error,setError]=useState(false)
+  if(!language)return null
+  async function convert(){
+    if(roman){setRoman('');return}
+    setBusy(true);setError(false)
+    try{
+      const result=await ask<{text:string}>('roman',{language,text:content.replace(/[*#_]/g,'')})
+      setRoman(result.text)
+    }catch{setError(true)}finally{setBusy(false)}
+  }
+  return <>
+    <div className="reply-tools">
+      <small>{language}{detected?' · detected':''}</small>
+      {sections.length>1&&<select aria-label="Audio section" value={part} onChange={e=>setPart(+e.target.value)}>
+        {sections.map((_,i)=><option key={i} value={i}>Part {i+1} of {sections.length}</option>)}
+      </select>}
+      <Listen key={part} text={sections[part].trim()} language={language}/>
+      {language!=='English'&&<button disabled={busy} onClick={()=>void convert()}>{busy?'Converting…':roman?'Hide Roman script':'Roman script'}</button>}
+    </div>
+    {roman&&<p className="roman" dir="ltr">{roman}</p>}
+    {error&&<small role="alert">Could not convert this reply. Please retry.</small>}
+  </>
+}
+
+function StyleMatch({text,plan,apply}:{text:string;plan:Plan;apply:(p:Plan)=>void}){
+  const [mode,setMode]=useState<Mode|null>(null)
+  const [pending,setPending]=useState(false)
+  const [note,setNote]=useState('')
+  if(caution(text))return null
+  async function match(){
+    setPending(true);setNote('')
+    try{
+      const response=await ask<{mode:Mode|null}>('style',{text})
+      setMode(response.mode)
+      if(!response.mode)setNote('No clear match. Describe your space or the kind of workout you want.')
+    }catch{setNote('Prism unavailable. You can still choose a workout on Today.')}
+    finally{setPending(false)}
+  }
+  const next=localRequest(text,plan).plan
+  return <div className="match">
+    {mode?<button onClick={()=>apply({...next,mode})}>Review {modes[mode].name} · {next.minutes} min →</button>:
+      <button disabled={pending} onClick={()=>void match()}>{pending?'Matching…':'Find a workout with Prism'}</button>}
+    {note&&<small role="status">{note}</small>}
+  </div>
+}
 const tips=[
   ['Can I do this in a hostel?','On Today, choose Quiet cardio. The session uses small steps and no jumps. Use Chair reset if you prefer to sit.'],
   ['How do I get more rest?','Turn on Gentle before starting. You get 30 seconds of rest every minute. You can also tap Make it easier during the workout.'],
@@ -40,6 +106,7 @@ export default function AICoach(props:Props){
 
 function Chat({profile,session,cloud,onBack,plan,apply}:Props){
   const {language,level,goal}=profile
+  const [auto,setAuto]=useState(true)
   const [suggestion,setSuggestion]=useState<Plan|null>(null)
   const [messages,setMessages]=useState<Message[]>([])
   const [question,setQuestion]=useState('')
@@ -50,7 +117,13 @@ function Chat({profile,session,cloud,onBack,plan,apply}:Props){
   useEffect(()=>()=>control.current?.abort(),[])
   useEffect(()=>{
     const panel=end.current?.parentElement
-    if(panel)panel.scrollTop=panel.scrollHeight
+    if(!panel)return
+    const bubbles=panel.querySelectorAll<HTMLElement>('.bubble')
+    const latest=bubbles[bubbles.length-1]
+    if(latest&&!loading&&!error){
+      const top=latest.getBoundingClientRect().top-panel.getBoundingClientRect().top
+      panel.scrollTop+=top-16
+    }else panel.scrollTop=panel.scrollHeight
   },[messages,loading,error])
   async function send(value:string,local?:string){
     const text=value.trim()
@@ -62,11 +135,13 @@ function Chat({profile,session,cloud,onBack,plan,apply}:Props){
     try{
       const response=cloud?null:localCoach(text,suggestion??plan,language)
       if(response?.plan)setSuggestion(response.plan)
-      const answer=response?.reply??local??(await ask<{reply:string}>('coach',{
-        question:text,goal,level,session,language,history:messages.slice(-6).map(m=>({...m,content:m.content.slice(0,1500)})),
-      },control.current.signal)).reply
+      const remote=cloud?await ask<{reply:string;language:string;detected:boolean}>('coach',{
+        question:text,goal,level,session,language,auto_language:auto,
+        history:messages.slice(-6).map(m=>({role:m.role,content:m.content.slice(0,1500)})),
+      },control.current.signal):null
+      const answer=remote?.reply??response?.reply??local
       if(typeof answer!=='string'||!answer.trim())throw Error('No text received from the coach.')
-      setMessages([...messages,user,{role:'assistant',content:answer}])
+      setMessages([...messages,user,{role:'assistant',content:answer,language:remote?.language,detected:remote?.detected}])
     }catch(e){
       setMessages(messages);setQuestion(text)
       setError((e instanceof Error?e.message:'No response from Sarvam.')+' Your question is ready to retry.')
@@ -81,19 +156,21 @@ function Chat({profile,session,cloud,onBack,plan,apply}:Props){
     <section className="paper chat" aria-live="polite">
       <div className="eyebrow"><Zap size={16}/> TODAY'S PLAN</div>
       <h2>{session}</h2>
-      <p className="muted">{cloud?'Ask about your session in '+language+'. I’ll keep your goal and recent messages in mind.':'Ask for a workout, more rest or streak help. Local replies use preset rules. For live AI, restart Start.command with a fresh Sarvam key.'}</p>
+      {!cloud&&location.protocol==='file:'&&<p className="notice">This HTML preview is offline. Run Start.command, then <a className="underline" href="http://127.0.0.1:8000/#AI%20Coach">open the live coach ↗</a>.</p>}
+      <p className="muted">{cloud?'Ask about your session. Short or unclear messages use '+language+'.':'Ask for a workout, more rest or streak help. Local replies use preset rules. For live AI, use the server with a key in backend/.env.'}</p>
+      {cloud&&<label className="auto-language"><input type="checkbox" checked={auto} onChange={e=>setAuto(e.target.checked)}/> Match my message language</label>}
       {messages.map(({content,role},i)=><div key={i} className={'bubble '+role}>
-        <div style={{whiteSpace:'pre-wrap'}}>{role==='user'?content:content.split(/(\*\*[^*]+\*\*)/g).map((chunk,j)=>
-          j%2?<strong key={j}>{chunk.slice(2,-2)}</strong>:chunk
-        )}</div>
-        {role==='assistant'&&cloud&&<Listen text={content} language={language}/>}
+        {role==='user'?<div style={{whiteSpace:'pre-wrap'}}>{content}</div>:<Answer text={content}/>}
+        {role==='assistant'&&cloud&&<ReplyTools {...messages[i]}/>}
+        {role==='assistant'&&cloud&&messages[i].language&&i===messages.length-1&&i>0&&
+          <StyleMatch text={messages[i-1].content} plan={plan} apply={apply}/>}
       </div>)}
       {suggestion&&<button className="primary" onClick={()=>apply(suggestion)}>Review this plan →</button>}
       {loading&&<p className="eyebrow"><AudioLines/> Thinking…</p>}
       {error&&<p role="alert" className="notice">{error}</p>}
       <div ref={end}/>
     </section>
-    <div className="samples">{tips.map(([q,a])=><button key={q} disabled={loading} onClick={()=>void send(q,cloud?undefined:a)}>{q}</button>)}</div>
+    {!messages.length&&<div className="samples">{tips.map(([q,a])=><button key={q} disabled={loading} onClick={()=>void send(q,cloud?undefined:a)}>{q}</button>)}</div>}
     <form className="ask" onSubmit={e=>{e.preventDefault();void send(question)}}>
       <textarea aria-label="Question" placeholder="Ask about your plan…" maxLength={900} disabled={loading} rows={2} value={question}
         onChange={e=>setQuestion(e.target.value)} onKeyDown={e=>{

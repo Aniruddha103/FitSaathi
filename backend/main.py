@@ -8,7 +8,7 @@ from collections import deque
 from pathlib import Path
 from typing import Literal
 
-from dotenv import load_dotenv
+from dotenv import dotenv_values
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -21,9 +21,25 @@ else:
     from backups import router as backups
 
 ROOT = Path(__file__).resolve().parent
-load_dotenv(ROOT / ".env")
-key = os.getenv("SARVAM_API_KEY", "").strip()
-client = SarvamAI(api_subscription_key=key, timeout=20) if key else None
+CONFIG = ROOT / ".env"
+key = ""
+client = None
+
+
+def refresh_key():
+    global key, client
+    configured = os.getenv("SARVAM_API_KEY", "").strip()
+    if not configured:
+        try:
+            configured = (dotenv_values(CONFIG).get("SARVAM_API_KEY") or "").strip()
+        except (OSError, UnicodeError):
+            configured = ""
+    if configured != key:
+        client = SarvamAI(api_subscription_key=configured, timeout=40) if configured else None
+        key = configured
+
+
+refresh_key()
 app = FastAPI(title="FitSaathi", docs_url=None, redoc_url=None)
 app.include_router(backups)
 app.add_middleware(
@@ -45,6 +61,13 @@ MODEL = "sarvam-105b-conversations"
 
 @app.middleware("http")
 async def bound_requests(request: Request, call_next):
+    if request.url.path == "/api/status" or (
+        request.method == "POST" and request.url.path in {
+            "/api/intent", "/api/coach", "/api/listen", "/api/speak", "/api/translate",
+            "/api/roman", "/api/style"
+        }
+    ):
+        refresh_key()
     # Single-process demo budget. A reverse proxy should enforce deployment limits.
     if request.method == "POST" and request.url.path.startswith("/api/"):
         if request.headers.get("x-fitsaathi") != "1":
@@ -88,6 +111,7 @@ class Turn(BaseModel):
 
 
 class CoachRequest(Localized):
+    auto_language: bool = False
     goal: str = Field(max_length=60)
     level: str = Field(max_length=40)
     question: str = Field(min_length=1, max_length=900)
@@ -115,6 +139,10 @@ class Intent(BaseModel):
 
 class Speech(Localized):
     text: str = Field(min_length=1, max_length=1800)
+
+
+class RomanText(Localized):
+    text: str = Field(min_length=1, max_length=6000)
 
 
 class Recording(BaseModel):
@@ -164,9 +192,32 @@ def interpret(request: IntentRequest):
 
 @app.post("/api/coach")
 def fitness_coach(request: CoachRequest):
+    language = request.language
+    detected = False
+    if request.auto_language and len(request.question) >= 5:
+        try:
+            result = client.text.identify_language(
+                input=request.question, request_options={"timeout_in_seconds": 4, "max_retries": 0}
+            )
+            supported = {code: name for name, code in CODES.items()}
+            if result.language_code in supported:
+                language = supported[result.language_code]
+                detected = True
+        except Exception:
+            pass  # Language detection is optional. Keep the selected preference.
     instruction = (
-        f"You're FitSaathi. Answer in {request.language} in its native script. "
-        "Use at most 90 words. Offer practical general fitness coaching, with one concrete next step. "
+        f"You're FitSaathi. Answer in {language} in its native script. "
+        "Answer the actual question first in a natural, encouraging voice. For a greeting, "
+        "introduce yourself briefly and offer two concrete choices based on today's session. "
+        "For a straightforward question give a direct explanation with an example. "
+        "For plans and detailed requests aim for 150-260 words when useful. Use the user's "
+        "goal, level, available time, space and earlier messages. Avoid repeating the profile. "
+        "For a workout, give a clear sequence with minutes, reps or work/rest intervals, "
+        "one practical form cue per movement, and an easier option. Check that the timing "
+        "including rest adds up. Explain how to adjust if energy or time changes. "
+        "For meal ideas use familiar Indian foods, practical swaps and stated preferences. "
+        "Use brief ## headings, numbered steps, and **bold** for key timings. Avoid tables, "
+        "links, filler and long introductions. Ask one follow-up only when it matters. "
         "Never diagnose, prescribe treatments, give extreme diets or recommend pushing through pain. "
         "For illness, injury or pain ask them to pause and consult a qualified professional. "
         "For urgent symptoms refer to local emergency services. Avoid unrelated tasks. "
@@ -175,7 +226,7 @@ def fitness_coach(request: CoachRequest):
     context = json.dumps({"goal": request.goal, "level": request.level, "session": request.session})
     try:
         result = client.chat.completions_v2(
-            model=MODEL, max_tokens=480,
+            model=MODEL, max_tokens=1400,
             messages=[{"role": "system", "content": instruction},
                       *[turn.model_dump() for turn in request.history],
                       {"role": "user", "content": f"Context: {context}\nQuestion: {request.question}"}],
@@ -183,7 +234,60 @@ def fitness_coach(request: CoachRequest):
         answer = result.choices[0].message.content.strip()
         if not answer:
             raise ValueError("Empty response")
-        return {"reply": answer[:1500]}
+        return {"reply": answer, "language": language, "detected": detected}
+    except Exception as error:
+        raise upstream_error(error) from None
+
+
+@app.post("/api/roman")
+def roman(request: RomanText):
+    if request.language == "English":
+        return {"text": request.text}
+    try:
+        parts = []
+        text = request.text
+        while text:
+            stop = len(text)
+            if stop > 1000:
+                stop = text.rfind(" ", 800, 1000)
+                if stop < 0:
+                    stop = 1000
+            part, text = text[:stop], text[stop:].lstrip()
+            result = client.text.transliterate(
+                input=part, source_language_code=CODES[request.language],
+                target_language_code="en-IN",
+            )
+            parts.append(result.transliterated_text)
+        return {"text": " ".join(parts)}
+    except Exception as error:
+        raise upstream_error(error) from None
+
+
+class StyleRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=900)
+
+
+@app.post("/api/style")
+def suggest_style(request: StyleRequest):
+    try:
+        result = client.decisions.create(
+            model="sarvam-prism", state=request.text,
+            questions={"style": {
+                "type": "choice",
+                "instructions": "Which session fits the user's constraints? Prioritize seated, then quiet. "
+                                "Choose skip for pain, illness, injury, unrelated or insufficient information.",
+                "criteria": {
+                    "desk": "Seated workout or desk break",
+                    "quiet": "Small space, hostel, silence, no jumping",
+                    "strength": "Standing strength, wall exercises",
+                    "cardio": "Standing cardio, energetic movement",
+                    "skip": "Unclear, unsafe, medical or unrelated",
+                },
+            }},
+        )
+        answer = result.answers["style"]
+        mode = answer.choice if answer.confidence >= 0.75 else None
+        return {"mode": mode if mode in ("desk", "quiet", "strength", "cardio") else None}
     except Exception as error:
         raise upstream_error(error) from None
 

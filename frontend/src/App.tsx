@@ -3,6 +3,7 @@ import {
   Activity, ArrowRight, Bell, ChartNoAxesColumn, Check, Dumbbell, Flame, Globe2, House, MessageCircle,
   Clock3, Settings2, Zap, Armchair, Footprints, Wind,
 } from 'lucide-react'
+import useAutoSave from './components/AutoSave'
 import Backup from './components/Backup'
 import type {Snapshot} from './backup'
 import WorkoutPlan from './components/WorkoutPlan'
@@ -57,7 +58,9 @@ function App(){
   const [plan,setPlan]=useState<Plan>(()=>defaultPlan(profile,log[0]))
   const [page,setPage]=useState(currentPage)
   const [session,setSession]=useState<Plan|null>(null)
+  const [linked,setLinked]=useState(()=>!!read("fitsaathi_autosave",null))
   const [backups,setBackups]=useState(false)
+  const automatic=useAutoSave({snapshot:{profile,log},visible:backups,onLinked:setLinked})
   const [cloud,setCloud]=useState(false)
   const [error,setError]=useState('')
   const [saved,setSaved]=useState(false)
@@ -74,14 +77,14 @@ function App(){
       setDay(dateKey())
       if(location.protocol==='file:')return
       try{
-        const response=await fetch('/api/status',{signal:controller.signal})
+        const response=await fetch('/api/status',{cache:'no-store',signal:controller.signal})
         const json=await response.json()
         setCloud(json.configured===true)
         setBackups(json.backups===true&&window.isSecureContext&&!!window.crypto.subtle)
       }catch{if(!controller.signal.aborted)setCloud(false)}
     }
     void status()
-    const id=setInterval(status,60000)
+    const id=setInterval(status,15000)
     window.addEventListener('focus',status)
     return ()=>{
       controller.abort()
@@ -89,7 +92,7 @@ function App(){
       window.removeEventListener('focus',status)
       window.removeEventListener('hashchange',update)
     }
-  },[])
+  },[page])
   function store(key:string,data:unknown){
     try{localStorage.setItem(key,JSON.stringify(data))}
     catch{setError('Storage is unavailable. Changes will last only in this tab.')}
@@ -194,7 +197,8 @@ function App(){
       {current==='Progress'&&<>
         {saved&&<div className="notice" role="status">{error?'Session recorded in this tab.':'Workout saved.'} {log[0]?.effort==='hard'?'Your next session has more rest.':''}</div>}
         <Week log={log} goal={profile.days}/>
-        {backups&&<Backup snapshot={{profile,log}} restore={restore}/>}
+        {automatic}
+        {backups&&!linked&&<Backup snapshot={{profile,log}} restore={restore}/>}
         <section className="paper history">
           <h2>Session history</h2>
           {!log.length&&<p className="muted">Finish a workout and rate your effort to log your first session.</p>}

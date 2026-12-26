@@ -1,5 +1,7 @@
 """Offline API contract tests. Never call a live account."""
 import base64
+import tempfile
+from pathlib import Path
 import unittest
 from unittest.mock import Mock, patch
 
@@ -61,6 +63,40 @@ class TestSarvam(unittest.TestCase):
         self.assertEqual(TestClient(main.app).post("/api/intent", json=self.prompt).status_code, 403)
         self.assertFalse(self.cloud.mock_calls)
 
+    def test_detailed_reply_is_preserved(self):
+        answer = "## Your plan\n" + ("Take a short break. " * 100) + "Done."
+        self.answer(answer)
+        response = self.api.post("/api/coach", json=dict(question="Make a plan", goal="Fitness", level="Beginner"))
+        self.assertEqual(response.json()["reply"], answer)
+        self.assertGreater(self.cloud.chat.completions_v2.call_args.kwargs["max_tokens"], 480)
+
+    def test_detection_and_fallback(self):
+        self.answer("नमस्कार")
+        body = dict(question="मला व्यायाम हवा आहे", goal="Fitness", level="Beginner", auto_language=True)
+        detect = self.cloud.text.identify_language
+        detect.return_value.language_code = "mr-IN"
+        result = self.api.post("/api/coach", json=body).json()
+        self.assertEqual(result["language"], "Marathi")
+        self.assertTrue(result["detected"])
+        detect.side_effect = RuntimeError()
+        self.assertEqual(self.api.post("/api/coach", json=body).json()["language"], "English")
+
+    def test_roman_script(self):
+        convert = self.cloud.text.transliterate
+        convert.return_value.transliterated_text = "namaskar"
+        r = self.api.post("/api/roman", json={"language":"Marathi","text":"नमस्कार " * 170})
+        self.assertEqual(r.json()["text"], "namaskar namaskar")
+        for call in convert.call_args_list:
+            self.assertLessEqual(len(call.kwargs["input"]), 1000)
+            self.assertEqual(call.kwargs["source_language_code"], "mr-IN")
+            self.assertEqual(call.kwargs["target_language_code"], "en-IN")
+
+    def test_prism_review_and_abstention(self):
+        for choice, confidence, expected in [("desk", .93, "desk"), ("quiet", .34, None), ("skip", .99, None)]:
+            self.cloud.decisions.create.return_value.answers = {"style":Mock(choice=choice, confidence=confidence)}
+            r = self.api.post("/api/style", json={"text":"I need a seated break"})
+            self.assertEqual(r.json()["mode"], expected)
+
     def test_rejected_key(self):
         error = RuntimeError("internal message")
         error.status_code = 403
@@ -68,6 +104,23 @@ class TestSarvam(unittest.TestCase):
         response = self.api.post("/api/coach", json=dict(question="Hi", goal="Fitness", level="Beginner"))
         self.assertEqual(response.status_code, 401)
         self.assertNotIn("internal message", response.text)
+
+    def test_reload_key_after_server_starts(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(main, "key", ""), \
+                patch.object(main, "CONFIG", Path(folder) / ".env"), \
+                patch.dict(main.os.environ, SARVAM_API_KEY=""), patch.object(main, "SarvamAI") as sdk:
+            main.client = None
+            self.assertFalse(self.api.get("/api/status").json()["configured"])
+            main.CONFIG.write_text("SARVAM_API_KEY=test-only")
+            self.assertTrue(self.api.get("/api/status").json()["configured"])
+            sdk.return_value.chat.completions_v2.return_value.choices = [Mock(message=Mock(content="Hello"))]
+            r = self.api.post("/api/coach", json=dict(question="hi", level="Beginner", goal="Fitness"))
+            self.assertEqual(r.json(), {"reply": "Hello", "language": "English", "detected": False})
+            main.CONFIG.write_text("SARVAM_API_KEY=rotated")
+            self.api.get("/api/status")
+            self.assertEqual(sdk.call_args.kwargs["api_subscription_key"], "rotated")
+            main.CONFIG.unlink()
+            self.assertFalse(self.api.get("/api/status").json()["configured"])
 
     def test_offline(self):
         with patch.object(main, "client", None):

@@ -1,4 +1,4 @@
-"""Immutable browser-encrypted snapshots, retrieved by a random capability."""
+"""Versioned browser-encrypted snapshots, retrieved by a random capability."""
 import base64
 import hashlib
 import os
@@ -47,7 +47,29 @@ def save(snapshot: Snapshot):
                        (snapshot.identifier(), payload))
         except sqlite3.IntegrityError:
             raise HTTPException(409, "Snapshot already exists") from None
-    return {"saved": True}
+    return {"saved": True, "revision": hashlib.sha256(payload).hexdigest()}
+
+
+class Update(Snapshot):
+    revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+@router.post("/update")
+def update(snapshot: Update):
+    try:
+        payload = base64.b64decode(snapshot.data, validate=True)
+    except ValueError:
+        raise HTTPException(422, "Invalid snapshot") from None
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT payload FROM snapshots WHERE id=?", (snapshot.identifier(),)).fetchone()
+        if not row:
+            raise HTTPException(404, "Backup unavailable")
+        if hashlib.sha256(row[0]).hexdigest() != snapshot.revision:
+            raise HTTPException(409, "A newer backup is available")
+        db.execute("UPDATE snapshots SET payload=?, created=CURRENT_TIMESTAMP WHERE id=?",
+                   (payload, snapshot.identifier()))
+    return {"revision": hashlib.sha256(payload).hexdigest()}
 
 
 @router.post("/load")
@@ -57,7 +79,8 @@ def load(access: Access):
                          (access.identifier(),)).fetchone()
     if not row:
         raise HTTPException(404, "Backup unavailable")
-    return {"data": base64.b64encode(row[0]).decode(), "created": row[1]}
+    return {"data": base64.b64encode(row[0]).decode(), "created": row[1],
+            "revision": hashlib.sha256(row[0]).hexdigest()}
 
 
 @router.post("/remove")

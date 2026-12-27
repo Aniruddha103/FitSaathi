@@ -283,3 +283,32 @@ footer{padding:16px;border-top:1px solid var(--line)}
  .coach-step{gap:9px}
  .conversation .reply-tools{gap:9px}
 }
+
+/* Between classes */
+.breaks{margin-top:20px}
+.breaks summary{cursor:pointer;list-style:none;font-size:17px;font-weight:650}
+.breaks summary::-webkit-details-marker{display:none}
+.breaks>summary{display:flex;gap:14px;align-items:center}
+.breaks>summary svg:first-child,.breaks .gap-link,.gap-actions a{color:var(--lime)}
+.breaks>summary svg:last-child{margin-left:auto}
+.breaks[open]>summary svg:last-child{transform:rotate(180deg)}
+.breaks small{display:block;color:var(--muted);font-size:13px;font-weight:400;line-height:1.5}
+.gap-grid{display:grid;grid-template-columns:1fr 1fr;gap:28px;border-top:1px solid var(--line);margin-top:20px;padding-top:20px}
+.gap-grid>div{min-width:0}
+.breaks textarea,.breaks input{display:block;background:var(--ink);color:inherit;border:1px solid var(--line);border-radius:12px;padding:10px;margin:9px 0;max-width:100%}
+.breaks textarea{width:100%;font:16px/1.6 ui-monospace,monospace;resize:vertical}
+.breaks p,.breaks [role=status]:not(:empty){margin-top:14px;overflow-wrap:anywhere}
+.breaks label{font-weight:600;font-size:14px}
+.gap-tabs,.gap-actions,.gap-slot{display:flex;align-items:center;gap:8px;margin:12px 0}
+.gap-actions,.gap-slot,.breaks .row{flex-wrap:wrap}
+.gap-slot{border-top:1px solid var(--line);padding-top:12px;font-variant-numeric:tabular-nums}
+.gap-slot>div{margin-right:auto}
+.breaks button,.gap-actions a{font-size:13px;padding:10px;border-radius:12px;background:#242d2b}
+.breaks .gap-tabs [aria-pressed=true],.breaks .gap-slot button:last-child{background:var(--lime);color:var(--ink)}
+.gap-tools{padding-top:16px;border-top:1px solid var(--line);margin-top:16px}
+.gap-tools summary{font-size:14px;color:var(--lime)}
+.gap-tools summary::before{content:'+ ';font-weight:700}
+.gap-tools[open] summary::before{content:'− '}
+.gap-tools>*+*,.gap-grid .secondary{margin-top:10px}
+.gap-script{white-space:pre-line}
+@media(max-width:760px){.gap-grid{grid-template-columns:1fr;gap:16px}.breaks{padding:18px}.gap-slot>div{width:100%}}

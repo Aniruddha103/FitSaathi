@@ -14,6 +14,30 @@ A student has five minutes between lectures. Their roommate is sleeping. FitSaat
 
 Other examples include a seated study break in Hindi and an English low-energy request. The four routines are quiet cardio, chair reset, wall strength and energy boost. The planner chooses from a fixed movement library and supports 1–30 minutes. Check your surroundings and the movements before beginning. Stop if you experience pain. FitSaathi provides general fitness guidance.
 
+## Between classes · a 30-second demo
+
+On **Today**, choose **10m**, expand **Between classes** and tap **Try a sample**. A 10:00–10:12 gap becomes an eight-minute workout from 10:02 to 10:10. The planner leaves time to walk between rooms. Overlapping classes count as one busy period.
+
+1. Choose **Chair reset** or **Quiet cardio**. Try a different duration above to see how the windows change.
+2. Choose a future date and use the calendar icon to download a local-time reminder. The file leaves out the timetable. Import it into your calendar to activate the alert.
+3. Tap **Use plan**, review the exercises and start the timer. Every minute includes 30 seconds of rest.
+
+Manual planning, reminders and script export work without an API key. For an import, crop a timetable to one day and remove personal details. Choose **one** source at a time. Photo and microphone results replace the text. Use **Format text** only when the imported times need it. Check every interval against the original before confirming. A model can misread or omit a class.
+
+| Capability | How it works |
+|---|---|
+| Document AI | Sends a resized JPEG to Parse and reads text blocks from one completed job. |
+| Dictate | Turns up to 15 seconds of spoken busy times into editable text. |
+| Token Factory | Gemma 4 converts multilingual text to 24-hour ranges. The server rejects malformed output. Only local code computes gaps. |
+| Audio preview | Bulbul v3 reads each distinct move once. Save the WAV again without generating it twice. English, Marathi and Hindi have local cue scripts. |
+| Content Studio | Download the script for manual production in Studio. WAV generation inside FitSaathi uses the Bulbul API. |
+| Indus Cowork | Download [the task instructions](frontend/public/fitsaathi-cowork.md), use them with one timetable in Cowork and paste its output back for review. |
+| Voice Agents | [Read-only HTTP tool and setup guide](VOICE_AGENT.md). Requires an external agent and a deployed server. |
+
+The last three rows describe optional workflows. They do not imply a connected Cowork account, a Studio render or a deployed voice agent.
+
+**Planner budget.** The new imports and WAV previews share three attempts per IST day per server database, including failures. Set the server environment variable `FITSAATHI_PLANNER_LIMIT=0` before launch to disable them, or choose 1–3. This cap counts jobs, including a scan with bounded status polls. It is separate from the existing coach, workout voice and translation calls. The budget database stores just a date and count. Keep the data directory persistent. External providers apply their own retention and billing rules.
+
 ## How Sarvam is used
 
 | Product | Function | Code |

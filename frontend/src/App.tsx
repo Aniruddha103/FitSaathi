@@ -6,6 +6,8 @@ import {
 import useAutoSave from './components/AutoSave'
 import Backup from './components/Backup'
 import type {Snapshot} from './backup'
+import BetweenClasses from './components/BetweenClasses'
+import {reviewPlan} from './breaks'
 import WorkoutPlan from './components/WorkoutPlan'
 import Session from './components/Session'
 import AICoach from './components/AICoach'
@@ -55,7 +57,7 @@ function Week({log,goal,open}:{log:Entry[];goal:number;open?:()=>void}){
 function App(){
   const [profile,setProfile]=useState(()=>read<FitnessProfile>('fitsaathi_profile',guest))
   const [log,setLog]=useState(()=>read<Entry[]>('fitsaathi_sessions',[]))
-  const [plan,setPlan]=useState<Plan>(()=>defaultPlan(profile,log[0]))
+  const [plan,setPlan]=useState<Plan>(()=>reviewPlan(location.hash)??defaultPlan(profile,log[0]))
   const [page,setPage]=useState(currentPage)
   const [session,setSession]=useState<Plan|null>(null)
   const [linked,setLinked]=useState(()=>!!read("fitsaathi_autosave",null))
@@ -67,6 +69,8 @@ function App(){
   const [day,setDay]=useState(dateKey)
   useEffect(()=>{
     function update(){
+      const proposed=reviewPlan(location.hash)
+      if(proposed)setPlan(proposed)
       setPage(currentPage())
       window.scrollTo(0,0)
       if(currentPage()!=='Session')setSession(null)
@@ -179,6 +183,7 @@ function App(){
       </div>
       {current==='Today'&&<>
         <WorkoutPlan profile={profile} plan={plan} update={setPlan} start={start} cloud={cloud} lastHard={log[0]?.effort==='hard'}/>
+        <BetweenClasses plan={plan} apply={setPlan} cloud={cloud} language={profile.language}/>
         <Week log={log} goal={profile.days} open={()=>go('Progress')}/>
         <div className="row shortcuts">
           <button onClick={()=>go('Settings')}><Settings2/>{profile.name?'Edit preferences':'Personalise your profile'}</button>

@@ -16,8 +16,10 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sarvamai import SarvamAI
 
 if __package__:
+    from . import breaks
     from .backups import router as backups
 else:
+    import breaks
     from backups import router as backups
 
 ROOT = Path(__file__).resolve().parent
@@ -64,7 +66,7 @@ async def bound_requests(request: Request, call_next):
     if request.url.path == "/api/status" or (
         request.method == "POST" and request.url.path in {
             "/api/intent", "/api/coach", "/api/listen", "/api/speak", "/api/translate",
-            "/api/roman", "/api/style"
+            "/api/roman", "/api/style", "/api/timetable", "/api/scan", "/api/dictate", "/api/narrate"
         }
     ):
         refresh_key()
@@ -72,7 +74,7 @@ async def bound_requests(request: Request, call_next):
     if request.method == "POST" and request.url.path.startswith("/api/"):
         if request.headers.get("x-fitsaathi") != "1":
             return Response(status_code=403)
-        limit = 2_000_000 if request.url.path == "/api/listen" else 32_768
+        limit = 2_000_000 if request.url.path in {"/api/listen", "/api/dictate", "/api/scan"} else 32_768
         backup = request.url.path.startswith("/api/backups/")
         if backup:
             limit = 910_000
@@ -292,6 +294,46 @@ def suggest_style(request: StyleRequest):
         raise upstream_error(error) from None
 
 
+app.get("/api/voice-break")(breaks.voice_break)
+
+
+def planner_call(action, value):
+    try:
+        return action(client, value)
+    except HTTPException:
+        raise
+    except Exception as error:
+        raise upstream_error(error) from None
+
+
+@app.post("/api/timetable")
+def timetable(request: breaks.Schedule):
+    return planner_call(breaks.normalize, request.text)
+
+
+@app.post("/api/scan")
+def scan(request: breaks.Snapshot):
+    return planner_call(breaks.scan, request.image)
+
+
+@app.post("/api/dictate")
+def dictate(recording: Recording):
+    def finish(service, source):
+        try:
+            data = base64.b64decode(source.audio, validate=True)
+        except ValueError:
+            raise HTTPException(422, "Invalid recording") from None
+        if not data:
+            raise HTTPException(422, "Empty recording")
+        breaks.reserve()
+        result = service.dictate.transcribe(
+            file=("times." + AUDIO[source.mime], data, source.mime),
+            request_options=breaks.OPTIONS,
+        )
+        return {"text": (result.text or result.transcript).strip()[:1200]}
+    return planner_call(finish, recording)
+
+
 @app.post("/api/listen")
 def transcribe(recording: Recording):
     try:
@@ -308,12 +350,24 @@ def transcribe(recording: Recording):
         raise upstream_error(error) from None
 
 
+@app.post("/api/narrate")
+def narration(request: Speech):
+    if len(request.text) > 650:
+        raise HTTPException(422, "Script too long.")
+    breaks.reserve()
+    return render_speech(request, request_options=breaks.OPTIONS)
+
+
 @app.post("/api/speak")
 def speak(request: Speech):
+    return render_speech(request)
+
+
+def render_speech(request: Speech, **options):
     try:
         result = client.text_to_speech.convert(
             text=request.text, language_code=CODES[request.language], speaker="shubh",
-            model="bulbul:v3", output_audio_codec="wav",
+            model="bulbul:v3", output_audio_codec="wav", **options,
         )
         return Response(base64.b64decode(result.audios[0], validate=True), media_type="audio/wav")
     except Exception as error:

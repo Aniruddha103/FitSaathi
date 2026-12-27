@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react'
 import {Mic,Square,Volume2,LoaderCircle} from 'lucide-react'
 import {ask,request} from '../api'
 
-export function Dictate({onText,disabled=false}:{onText:(value:string)=>void;disabled?:boolean}){
+export function Dictate({onText,disabled=false,endpoint="listen",onBusy}:{onText:(value:string)=>void;disabled?:boolean;endpoint?:"listen"|"dictate";onBusy?:(busy:boolean)=>void}){
   const recorder=useRef<MediaRecorder|null>(null)
   const [stage,setStage]=useState('idle')
   const [error,setError]=useState('')
@@ -17,6 +17,7 @@ export function Dictate({onText,disabled=false}:{onText:(value:string)=>void;dis
   },[])
   async function toggle(){
     if(stage==='recording'){recorder.current?.stop();return}
+    onBusy?.(true)
     setError('')
     setStage('waiting')
     let stream:MediaStream|undefined
@@ -43,16 +44,17 @@ export function Dictate({onText,disabled=false}:{onText:(value:string)=>void;dis
             reader.onerror=reject
             reader.readAsDataURL(blob)
           })
-          const {text}=await ask<{text:string}>('listen',{audio:url.split(',')[1],mime})
+          const {text}=await ask<{text:string}>(endpoint,{audio:url.split(',')[1],mime})
           if(!text)throw Error()
           if(alive.current)onText(text)
         }catch{setError('No transcript. Try speaking again or type your request.')}
-        finally{setStage('idle')}
+        finally{setStage('idle');onBusy?.(false)}
       }
       r.start()
       setStage('recording')
     }catch{
       stream?.getTracks().forEach(t=>t.stop())
+      onBusy?.(false)
       setError('Mic unavailable. Allow microphone access on HTTPS or localhost, or type instead.')
       setStage('idle')
     }

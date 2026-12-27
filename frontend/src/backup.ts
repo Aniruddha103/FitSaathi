@@ -36,6 +36,10 @@ export async function decrypt(code:string,data:string):Promise<Snapshot>{
   const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0))
   const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12))
   const snapshot:Snapshot=JSON.parse(new TextDecoder().decode(plain))
+  return validateSnapshot(snapshot)
+}
+
+export function validateSnapshot(snapshot:Snapshot){
   const {profile:p,log}=snapshot
   if(!p||typeof p.name!=='string'||!Number.isInteger(p.days)||p.days<1||p.days>7||
     !languageNames.includes(p.language)||!Array.isArray(p.equipment)||

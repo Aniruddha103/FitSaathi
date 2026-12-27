@@ -5,9 +5,11 @@ import {
 } from 'lucide-react'
 import useAutoSave from './components/AutoSave'
 import Backup from './components/Backup'
-import type {Snapshot} from './backup'
+import Account,{AccountGate} from './components/Account'
+import {useSync,type Member} from './useSync'
+import {validateSnapshot,type Snapshot} from './backup'
 import BetweenClasses from './components/BetweenClasses'
-import {reviewPlan} from './breaks'
+import {download,reviewPlan} from './breaks'
 import WorkoutPlan from './components/WorkoutPlan'
 import Session from './components/Session'
 import AICoach from './components/AICoach'
@@ -55,14 +57,26 @@ function Week({log,goal,open}:{log:Entry[];goal:number;open?:()=>void}){
   </section>
 }
 function App(){
-  const [profile,setProfile]=useState(()=>read<FitnessProfile>('fitsaathi_profile',guest))
-  const [log,setLog]=useState(()=>read<Entry[]>('fitsaathi_sessions',[]))
+  return <AccountGate>{member=><Dashboard key={member?.user.id??'guest'} member={member}/>}</AccountGate>
+}
+function Dashboard({member}:{member:Member|null}){
+  const [profile,setProfile]=useState(()=>member?(member.initial?.profile??guest):read<FitnessProfile>('fitsaathi_profile',guest))
+  const [log,setLog]=useState(()=>member?(member.initial?.log??[]):read<Entry[]>('fitsaathi_sessions',[]))
+  const sync=useSync(member,{profile,log})
+  const [hasGuest]=useState(()=>!!read('fitsaathi_profile',null)||!!read<Entry[]>('fitsaathi_sessions',[]).length)
+  function importGuest(){
+    if(!member||!sync.canImport||!window.confirm('Copy this browser’s guest data, including measurements, into your account? The guest copy will remain on this device.'))return
+    try{
+      const data=validateSnapshot({profile:read('fitsaathi_profile',guest),log:read('fitsaathi_sessions',[])})
+      setProfile(data.profile);setLog(data.log);setPlan(defaultPlan(data.profile,data.log[0]))
+    }catch{setError('Cannot read this guest profile. Your account is unchanged.')}
+  }
   const [plan,setPlan]=useState<Plan>(()=>reviewPlan(location.hash)??defaultPlan(profile,log[0]))
   const [page,setPage]=useState(currentPage)
   const [session,setSession]=useState<Plan|null>(null)
   const [linked,setLinked]=useState(()=>!!read("fitsaathi_autosave",null))
   const [backups,setBackups]=useState(false)
-  const automatic=useAutoSave({snapshot:{profile,log},visible:backups,onLinked:setLinked})
+  const automatic=useAutoSave({snapshot:{profile,log},visible:!member&&backups,onLinked:setLinked})
   const [cloud,setCloud]=useState(false)
   const [error,setError]=useState('')
   const [saved,setSaved]=useState(false)
@@ -98,6 +112,7 @@ function App(){
     }
   },[page])
   function store(key:string,data:unknown){
+    if(member)return
     try{localStorage.setItem(key,JSON.stringify(data))}
     catch{setError('Storage is unavailable. Changes will last only in this tab.')}
   }
@@ -113,6 +128,7 @@ function App(){
     setProfile(p)
   }
   function restore(snapshot:Snapshot){
+    if(member)return false
     const profileKey='fitsaathi_profile'
     try{
       const oldProfile=localStorage.getItem(profileKey)
@@ -181,6 +197,12 @@ function App(){
         </div>
         <div className="status" title={cloud?'Server key configured':'Set SARVAM_API_KEY on the server to enable voice'}><i className={cloud?'on':''}/>{cloud?'Sarvam AI':'Local mode'}</div>
       </div>
+      <div className="identity-bar">
+        <button onClick={()=>go('Progress')}>{member?'My account':'Guest · Sign in'}</button>
+        {member&&<span role="status">{sync.state==='Offline'?'Unsaved · Check connection':sync.state==='Conflict'?'Another device saved changes. Reload to use them.':sync.state}</span>}
+        {member&&['Offline','Conflict'].includes(sync.state)&&<button onClick={()=>download('FitSaathi-private.json',new Blob([JSON.stringify({profile,log})],{type:'application/json'}))}>Download unsaved data (private)</button>}
+        {sync.state==='Offline'&&<button onClick={()=>void sync.queue?.retry()}>Retry save</button>}
+      </div>
       {current==='Today'&&<>
         <WorkoutPlan profile={profile} plan={plan} update={setPlan} start={start} cloud={cloud} lastHard={log[0]?.effort==='hard'}/>
         <BetweenClasses plan={plan} apply={setPlan} cloud={cloud} language={profile.language}/>
@@ -200,10 +222,12 @@ function App(){
         </section>
       })}</div>}
       {current==='Progress'&&<>
-        {saved&&<div className="notice" role="status">{error?'Session recorded in this tab.':'Workout saved.'} {log[0]?.effort==='hard'?'Your next session has more rest.':''}</div>}
+        <Account member={member} sync={sync} importGuest={hasGuest?importGuest:undefined}/>
+        {saved&&<div className="notice" role="status">{member?'Workout recorded.':error?'Session recorded in this tab.':'Workout saved.'} {log[0]?.effort==='hard'?'Your next session has more rest.':''}</div>}
         <Week log={log} goal={profile.days}/>
-        {automatic}
-        {backups&&!linked&&<Backup snapshot={{profile,log}} restore={restore}/>}
+
+        {!member&&automatic}
+        {!member&&backups&&!linked&&<Backup snapshot={{profile,log}} restore={restore}/>}
         <section className="paper history">
           <h2>Session history</h2>
           {!log.length&&<p className="muted">Finish a workout and rate your effort to log your first session.</p>}

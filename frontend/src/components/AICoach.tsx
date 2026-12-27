@@ -14,8 +14,12 @@ interface Props{
   apply:(plan:Plan)=>void
   cloud:boolean
   onBack:()=>void
+  chats?:SavedChat[]
+  onChats?:(chats:SavedChat[])=>void
 }
 type Message={role:'assistant'|'user';content:string;language?:string;detected?:boolean}
+
+export type SavedChat={id:string;title:string;messages:Message[]}
 
 function Answer({text}:{text:string}){
   function inline(line:string){
@@ -104,11 +108,22 @@ export default function AICoach(props:Props){
   return <ChatBoundary back={props.onBack}><Chat {...props}/></ChatBoundary>
 }
 
-function Chat({profile,session,cloud,onBack,plan,apply}:Props){
+function Chat({profile,session,cloud,onBack,plan,apply,chats=[],onChats}:Props){
   const {language,level,goal}=profile
   const [auto,setAuto]=useState(true)
   const [suggestion,setSuggestion]=useState<Plan|null>(null)
+  const [active,setActive]=useState<string|null>(null)
   const [messages,setMessages]=useState<Message[]>([])
+  const [historyOpen,setHistoryOpen]=useState(false)
+  function persist(next:Message[]){
+    const id=active??crypto.randomUUID()
+    setActive(id)
+    const old=chats.find(x=>x.id===id)
+    onChats?.([{id,title:old?.title??next[0].content.slice(0,60),messages:next},...chats.filter(x=>x.id!==id)])
+  }
+  function openChat(chat?:SavedChat){
+    setActive(chat?.id??null);setMessages(chat?.messages??[]);setQuestion('');setSuggestion(null);setError('')
+  }
   const [question,setQuestion]=useState('')
   const [loading,setLoading]=useState(false)
   const [error,setError]=useState('')
@@ -141,7 +156,9 @@ function Chat({profile,session,cloud,onBack,plan,apply}:Props){
       },control.current.signal):null
       const answer=remote?.reply??response?.reply??local
       if(typeof answer!=='string'||!answer.trim())throw Error('No text received from the coach.')
-      setMessages([...messages,user,{role:'assistant',content:answer,language:remote?.language,detected:remote?.detected}])
+      if(control.current.signal.aborted)return
+      const next:Message[]=[...messages,user,{role:'assistant',content:answer,language:remote?.language,detected:remote?.detected}]
+      setMessages(next);persist(next)
     }catch(e){
       setMessages(messages);setQuestion(text)
       setError((e instanceof Error?e.message:'No response from Sarvam.')+' Your question is ready to retry.')
@@ -151,8 +168,18 @@ function Chat({profile,session,cloud,onBack,plan,apply}:Props){
     <header className="row">
       <button aria-label="Back to Dashboard" className="icon-btn" onClick={onBack}><ArrowLeft/></button>
       <div><h1>FitSaathi Coach</h1><p>{cloud?'Sarvam AI · '+language:'Local guide · '+(['English','Hindi','Marathi'].includes(language)?language:'English')}</p></div>
-      <button className="icon-btn" disabled={loading} title="Clear chat" onClick={()=>{setMessages([]);setSuggestion(null);setError('');setQuestion('')}}><Trash2 size={18}/></button>
+      <button disabled={loading} onClick={()=>setHistoryOpen(x=>!x)}>History</button>
+      <button disabled={loading} onClick={()=>openChat()}>New chat</button>
     </header>
+    {historyOpen&&<section className="paper backup">
+      <h2>Chat history</h2>
+      {!chats.length&&<p>No saved conversations yet.</p>}
+      {chats.map(chat=><div className="row" key={chat.id}>
+        <button disabled={loading} onClick={()=>{openChat(chat);setHistoryOpen(false)}}>{chat.title}</button>
+        <button disabled={loading} onClick={()=>{const title=window.prompt('Rename chat',chat.title)?.trim();if(title)onChats?.(chats.map(x=>x.id===chat.id?{...x,title:title.slice(0,100)}:x))}}>Rename</button>
+        <button disabled={loading} aria-label="Delete chat" onClick={()=>{if(window.confirm('Delete this conversation?')){onChats?.(chats.filter(x=>x.id!==chat.id));if(active===chat.id)openChat()}}}><Trash2 size={16}/></button>
+      </div>)}
+    </section>}
     <section className="paper chat" aria-live="polite">
       <div className="eyebrow"><Zap size={16}/> TODAY'S PLAN</div>
       <h2>{session}</h2>

@@ -6,7 +6,7 @@ import {
 import useAutoSave from './components/AutoSave'
 import Backup from './components/Backup'
 import Account,{AccountGate} from './components/Account'
-import {useSync,type Member} from './useSync'
+import {supabase,useSync,type Member} from './useSync'
 import {validateSnapshot,type Snapshot} from './backup'
 import BetweenClasses from './components/BetweenClasses'
 import {download,reviewPlan} from './breaks'
@@ -164,14 +164,23 @@ function Dashboard({member}:{member:Member|null}){
   const home=()=>go('Today')
   const today=log.find(x=>x.day===day)
   const current=page==='Session'&&!session?'Today':page
-  if(current==='Session'&&session)return <Session plan={session} language={profile.language} cloud={cloud} save={save}
+  if(profile.name.trim()&&current==='Session'&&session)return <Session plan={session} language={profile.language} cloud={cloud} save={save}
     exit={()=>{setSession(null);go('Today',true)}}/>
-  if(current==='AI Coach')return <AICoach plan={plan} apply={p=>{setPlan(p);home()}} profile={profile} onBack={home} cloud={cloud}
+  if(profile.name.trim()&&current==='AI Coach')return <AICoach plan={plan} apply={p=>{setPlan(p);home()}} profile={profile} onBack={home} cloud={cloud}
     session={modes[plan.mode].name+', '+plan.minutes+' min, '+(plan.gentle?'30s':'20s')+' rest per minute'}/>
-  if(current==='Settings')return <div>
-    <button className="back-edit" onClick={home}>← Cancel changes</button>
-    <Onboarding initial={profile} onComplete={p=>{saveProfile(p);setPlan(defaultPlan(p,log[0]));home()}}/>
+  if(member&&!profile.name.trim())return <div>
+    <main className="app frame body"><Account member={member} sync={sync} importGuest={hasGuest?importGuest:undefined}/></main>
+    <Onboarding onComplete={p=>{saveProfile(p);setPlan(defaultPlan(p,log[0]));home()}}/>
   </div>
+  if(current==='Settings')return <main className="app frame body">
+    <button className="secondary" onClick={home}>← Dashboard</button>
+    <h1 style={{fontSize:32,fontWeight:700,margin:'20px 0'}}>My profile</h1>
+    <ProfileEditor profile={profile} save={p=>{saveProfile(p);setPlan(defaultPlan(p,log[0]))}}/>
+    <p role="status" className="muted">{sync.state}</p>
+    {sync.state==='Offline'&&<button onClick={()=>void sync.queue?.retry()}>Retry save</button>}
+    {['Offline','Conflict'].includes(sync.state)&&<button onClick={()=>download('FitSaathi-private.json',new Blob([JSON.stringify({profile,log})],{type:'application/json'}))}>Download unsaved data (private)</button>}
+    <Account member={member} sync={sync} importGuest={hasGuest?importGuest:undefined}/>
+  </main>
   const name=profile.name.trim().split(' ')[0]
   return <div className="app">
     <header className="top">
@@ -198,7 +207,8 @@ function Dashboard({member}:{member:Member|null}){
         <div className="status" title={cloud?'Server key configured':'Set SARVAM_API_KEY on the server to enable voice'}><i className={cloud?'on':''}/>{cloud?'Sarvam AI':'Local mode'}</div>
       </div>
       <div className="identity-bar">
-        <button onClick={()=>go('Progress')}>{member?'My account':'Guest · Sign in'}</button>
+        <button onClick={()=>go('Settings')}>{member?'My account':'Guest · Sign in'}</button>
+        {member&&<button disabled={sync.state==='Saving…'} onClick={async()=>{if(sync.queue?.dirty()&&!window.confirm('Unsaved changes will be lost. Sign out anyway?'))return;const {error}=await supabase.auth.signOut({scope:'local'});if(error)setError(error.message)}}>Sign out</button>}
         {member&&<span role="status">{sync.state==='Offline'?'Unsaved · Check connection':sync.state==='Conflict'?'Another device saved changes. Reload to use them.':sync.state}</span>}
         {member&&['Offline','Conflict'].includes(sync.state)&&<button onClick={()=>download('FitSaathi-private.json',new Blob([JSON.stringify({profile,log})],{type:'application/json'}))}>Download unsaved data (private)</button>}
         {sync.state==='Offline'&&<button onClick={()=>void sync.queue?.retry()}>Retry save</button>}
@@ -243,5 +253,30 @@ function Dashboard({member}:{member:Member|null}){
       <footer>{cloud?'Voice and text requests go to Sarvam. Backups are optional.':'Workouts run locally. Connect Sarvam for voice, translation and AI coaching.'}</footer>
     </main>
   </div>
+}
+function ProfileEditor({profile,save}:{profile:FitnessProfile;save:(p:FitnessProfile)=>void}){
+  const fields:{key:Exclude<keyof FitnessProfile,'equipment'>;label:string;options?:string[];min?:number;max?:number}[]=[
+    {key:'name',label:'Name'},{key:'age',label:'Age',min:13,max:100},{key:'height',label:'Height (cm)',min:50,max:250},{key:'weight',label:'Weight (kg)',min:20,max:350},
+    {key:'goal',label:'Fitness goal',options:['General Fitness','Weight Loss','Muscle Gain','Build Strength']},
+    {key:'level',label:'Experience',options:['Beginner','Intermediate','Advanced']},
+    {key:'days',label:'Workout days per week',options:['1','2','3','4','5','6','7']},
+    {key:'duration',label:'Workout duration',options:['3 minutes','5 minutes','10 minutes','15 minutes','20 minutes','30 minutes']},
+    {key:'language',label:'Preferred language',options:languageNames}
+  ]
+  const [editing,setEditing]=useState<keyof FitnessProfile|null>(null)
+  const [value,setValue]=useState('')
+  const [equipment,setEquipment]=useState<string[]>([])
+  return <section className="paper backup">
+    {fields.map(f=><div className="history" key={f.key}>
+      <div className="row"><div><strong>{f.label}</strong><p className="muted">{profile[f.key]||'Not provided'}</p></div><button className="secondary" onClick={()=>{setEditing(f.key);setValue(String(profile[f.key]))}}>Edit</button></div>
+      {editing===f.key&&<form onSubmit={e=>{e.preventDefault();if(f.key==='name'&&!value.trim())return;save({...profile,[f.key]:f.key==='days'?Number(value):value.trim()});setEditing(null)}}>
+        {f.options?<select aria-label={f.label} className="secondary" value={value} onChange={e=>setValue(e.target.value)}>{f.options.map(o=><option key={o}>{o}</option>)}</select>:<input aria-label={f.label} type={f.min?'number':'text'} min={f.min} max={f.max} step={f.key==='weight'?'0.1':1} maxLength={f.key==='name'?32:undefined} required={f.key==='name'} value={value} onChange={e=>setValue(e.target.value)}/>}
+        <div className="samples"><button className="primary" type="submit">Save</button><button type="button" onClick={()=>setEditing(null)}>Cancel</button></div>
+      </form>}
+    </div>)}
+    <div className="history"><div className="row"><div><strong>Equipment</strong><p className="muted">{profile.equipment.join(', ')}</p></div><button className="secondary" onClick={()=>{setEquipment([...profile.equipment]);setEditing('equipment')}}>Edit</button></div>
+    {editing==='equipment'&&<><div className="choices">{['No equipment','Dumbbells','Resistance bands','Gym access'].map(item=><button key={item} aria-pressed={equipment.includes(item)} onClick={()=>setEquipment(old=>{const next=item==='No equipment'?[item]:old.includes(item)?old.filter(x=>x!==item):[...old.filter(x=>x!=='No equipment'),item];return next.length?next:['No equipment']})}>{item}</button>)}</div><div className="samples"><button className="primary" onClick={()=>{save({...profile,equipment});setEditing(null)}}>Save</button><button onClick={()=>setEditing(null)}>Cancel</button></div></>}
+    </div>
+  </section>
 }
 export default App

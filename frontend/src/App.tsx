@@ -12,7 +12,7 @@ import BetweenClasses from './components/BetweenClasses'
 import {download,reviewPlan} from './breaks'
 import WorkoutPlan from './components/WorkoutPlan'
 import Session from './components/Session'
-import AICoach from './components/AICoach'
+import AICoach,{type SavedChat} from './components/AICoach'
 import Onboarding,{type FitnessProfile} from './components/Onboarding'
 import {clock,languageNames,languages,modeKeys,modes,type Plan} from './exercises'
 import {dateKey,read,stats,type Entry} from './training'
@@ -60,7 +60,7 @@ function App(){
   return <AccountGate>{member=><Dashboard key={member?.user.id??'guest'} member={member}/>}</AccountGate>
 }
 function Dashboard({member}:{member:Member|null}){
-  const [profile,setProfile]=useState(()=>member?(member.initial?.profile??guest):read<FitnessProfile>('fitsaathi_profile',guest))
+  const [profile,setProfile]=useState<FitnessProfile & {coachChats?:SavedChat[]}>(()=>member?(member.initial?.profile??guest):read<FitnessProfile>('fitsaathi_profile',guest))
   const [log,setLog]=useState(()=>member?(member.initial?.log??[]):read<Entry[]>('fitsaathi_sessions',[]))
   const sync=useSync(member,{profile,log})
   const [hasGuest]=useState(()=>!!read('fitsaathi_profile',null)||!!read<Entry[]>('fitsaathi_sessions',[]).length)
@@ -125,7 +125,7 @@ function Dashboard({member}:{member:Member|null}){
   }
   function saveProfile(p:FitnessProfile){
     store('fitsaathi_profile',p)
-    setProfile(p)
+    setProfile(old=>({...old,...p}))
   }
   function restore(snapshot:Snapshot){
     if(member)return false
@@ -166,7 +166,7 @@ function Dashboard({member}:{member:Member|null}){
   const current=page==='Session'&&!session?'Today':page
   if(profile.name.trim()&&current==='Session'&&session)return <Session plan={session} language={profile.language} cloud={cloud} save={save}
     exit={()=>{setSession(null);go('Today',true)}}/>
-  if(profile.name.trim()&&current==='AI Coach')return <AICoach plan={plan} apply={p=>{setPlan(p);home()}} profile={profile} onBack={home} cloud={cloud}
+  if(profile.name.trim()&&current==='AI Coach')return <AICoach chats={profile.coachChats??[]} onChats={coachChats=>setProfile(old=>({...old,coachChats}))} plan={plan} apply={p=>{setPlan(p);home()}} profile={profile} onBack={home} cloud={cloud}
     session={modes[plan.mode].name+', '+plan.minutes+' min, '+(plan.gentle?'30s':'20s')+' rest per minute'}/>
   if(member&&!profile.name.trim())return <div>
     <main className="app frame body"><Account member={member} sync={sync} importGuest={hasGuest?importGuest:undefined}/></main>

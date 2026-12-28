@@ -1,7 +1,8 @@
 import {useEffect,useState,type ReactNode} from 'react'
 import {type User} from '@supabase/supabase-js'
 import {validateSnapshot} from '../backup'
-import {supabase,type Member,type useSync} from '../useSync'
+import {signInMessage} from '../authOptions'
+import {googleAvailable,supabase,type Member,type useSync} from '../useSync'
 
 type Render=(member:Member|null)=>ReactNode
 
@@ -48,7 +49,30 @@ export default function Account({member,sync,importGuest}:{member:Member|null;sy
   const [signup,setSignup]=useState(false)
   const [busy,setBusy]=useState(false)
   const [notice,setNotice]=useState('')
+  const [google,setGoogle]=useState(false)
+  useEffect(()=>{
+    if(member)return
+    const controller=new AbortController()
+    void googleAvailable(controller.signal).then(enabled=>{
+      if(!controller.signal.aborted)setGoogle(enabled)
+    })
+    return ()=>controller.abort()
+  },[member])
+  async function startGoogle(){
+    if(busy||!google)return
+    setBusy(true)
+    setNotice('')
+    try{
+      const {error}=await supabase.auth.signInWithOAuth({
+        provider:'google',options:{redirectTo:location.origin+'/'},
+      })
+      if(error)throw error
+    }catch{
+      setNotice('Google sign-in could not start. Try again or sign in with email.')
+    }finally{setBusy(false)}
+  }
   async function submit(){
+    if(busy)return
     setBusy(true);setNotice('')
     try{
       if(member){
@@ -63,7 +87,7 @@ export default function Account({member,sync,importGuest}:{member:Member|null;sy
       if(error)throw error
       setPassword('')
       if(!data.session){setNotice('Check your email for a confirmation link, then sign in.');setSignup(false)}
-    }catch(e){setNotice(e instanceof Error?e.message:'Unable to connect. Please retry.')}
+    }catch(e){setNotice(signInMessage(e,google))}
     finally{setBusy(false)}
   }
   return <section className="paper backup identity">
@@ -74,6 +98,10 @@ export default function Account({member,sync,importGuest}:{member:Member|null;sy
       <button className="secondary" disabled={busy||sync?.state==='Saving…'} onClick={()=>void submit()}>Sign out</button></>:
       <form onSubmit={e=>{e.preventDefault();void submit()}}>
         <p className="muted">Sync your profile, measurements and completed workouts across devices. An account is required to access FitSaathi. Existing local data can be imported after signing in.</p>
+        {google&&<>
+          <button className="primary" type="button" style={{width:'100%',justifyContent:'center',margin:'16px 0 10px'}} disabled={busy} onClick={()=>void startGoogle()}>Continue with Google</button>
+          <p className="muted" style={{textAlign:'center',marginBottom:12}}>or use email and password</p>
+        </>}
         <fieldset disabled={busy}>
           <label>Email<input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/></label>
           <label>Password<input type="password" required minLength={6} autoComplete={signup?'new-password':'current-password'} value={password} onChange={e=>setPassword(e.target.value)}/></label>

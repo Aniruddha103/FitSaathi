@@ -1,9 +1,13 @@
+import {hasGoogle} from './authOptions'
 import {useState,useEffect} from 'react'
 import {createClient,type User} from '@supabase/supabase-js'
 import type {Snapshot} from './backup'
 import {writer,type State} from './sync'
 
-export const supabase=createClient('https://trkyssrujgekghupsmuz.supabase.co','sb_publishable_dcdiUNMh5sBqdXrlhBzZrw_zcSh4m9l')
+const projectUrl='https://trkyssrujgekghupsmuz.supabase.co'
+const publicKey='sb_publishable_dcdiUNMh5sBqdXrlhBzZrw_zcSh4m9l'
+export const supabase=createClient(projectUrl,publicKey)
+export const googleAvailable=(signal:AbortSignal)=>hasGoogle(projectUrl,publicKey,signal)
 
 export type Member={user:User;initial:Snapshot|null;version:string|null}
 export function useSync(member:Member|null,{profile,log}:Snapshot){
@@ -32,4 +36,3 @@ export function useSync(member:Member|null,{profile,log}:Snapshot){
   },[queue])
   return {state,queue,canImport:!!member&&!member.initial&&profile===first.profile&&log===first.log}
 }
-

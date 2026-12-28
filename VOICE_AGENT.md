@@ -22,3 +22,16 @@ Read the returned start time and duration in the caller's language. If `fits` is
 ## Offline acceptance check
 
 Open `/api/voice-break?start=10:00&end=10:12&minutes=10&style=desk` on the running app. Expect 10:02, eight minutes and `#break/desk/8`. Open that fragment on the app to check the proposed routine. For a four-minute gap expect no workout. These checks exercise the tool without placing a call.
+
+## Live microphone companion
+
+Install the [Voice Agents Python SDK](https://docs.sarvam.ai/voice-agents/deploy/sdks/python) on a computer with a microphone and speakers. Run from the repository root in the backend virtual environment.
+
+```sh
+python -m pip install "sarvam-conv-ai-sdk[all]"
+python backend/voice_session.py
+```
+
+Set SARVAM_API_KEY, SARVAM_ORG_ID, SARVAM_WORKSPACE_ID and SARVAM_VOICE_APP_ID in the local backend/.env or shell first. Use your own committed voice agent configured with the tool above. For this client, ask the agent to append the exact review fragment in the final bot transcript, for example `#break/desk/8`. The client recognizes a valid fragment and prints a link to the FitSaathi site. It never opens a link or starts a workout automatically.
+
+Only confirm the microphone prompt when ready to send audio to Sarvam. The client stops after 90 seconds of connected time or Ctrl+C. This separate desktop client uses the agent's own credits and retention settings. It does not use the web planner budget. The offline tests cover review links, not a live call.

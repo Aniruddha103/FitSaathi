@@ -4,13 +4,15 @@
 
 A student has five minutes between lectures. Their roommate is sleeping. FitSaathi turns “फक्त पाच मिनिटे आहेत. आवाज नको, उड्या नकोत.” into a quiet, five-minute workout, with each break already included in the clock.
 
+[Open FitSaathi](https://fitsaathi101.netlify.app) · [Watch the demo](https://drive.google.com/file/d/16rTqKlX-gVp2o5efrKl3kVJfr5-e0Tk1/view?usp=share_link)
+
 ## Try it in one minute
 
-1. Open **Today**. No account or body measurements are required.
+1. Sign in or create an account and complete your profile. Open **Today**.
 2. Choose मराठी and tap **Hostel** to apply the Marathi example. With a configured Sarvam key, you can instead tap the microphone, speak, tap stop and check your transcript before applying it.
 3. Review the moves. Switch to **Gentle** for a 30-second recovery in every minute, or use the usual 40 seconds of movement and 20 seconds of recovery.
 4. Start a workout. Listen to a cue, swap a move, or pause. For a quick test set the duration to one minute.
-5. Rate your effort at the end. **Hard** gives you longer breaks next time. Progress counts distinct workout days and keeps the history in your browser.
+5. Rate your effort at the end. **Hard** gives you longer breaks next time. Progress counts distinct workout days and syncs your history with your account.
 
 Other examples include a seated study break in Hindi and an English low-energy request. The four routines are quiet cardio, chair reset, wall strength and energy boost. The planner chooses from a fixed movement library and supports 1–30 minutes. Check your surroundings and the movements before beginning. Stop if you experience pain. FitSaathi provides general fitness guidance.
 
@@ -30,13 +32,21 @@ Manual planning, reminders and script export work without an API key. For an imp
 | Dictate | Turns up to 15 seconds of spoken busy times into editable text. |
 | Token Factory | Gemma 4 converts multilingual text to 24-hour ranges. The server rejects malformed output. Only local code computes gaps. |
 | Audio preview | Bulbul v3 reads each distinct move once. Save the WAV again without generating it twice. English, Marathi and Hindi have local cue scripts. |
-| Content Studio | Download the script for manual production in Studio. WAV generation inside FitSaathi uses the Bulbul API. |
-| Indus Cowork | Download [the task instructions](frontend/public/fitsaathi-cowork.md), use them with one timetable in Cowork and paste its output back for review. |
-| Voice Agents | [Read-only HTTP tool and setup guide](VOICE_AGENT.md). Requires an external agent and a deployed server. |
+| Content Studio | [Dubbing API](backend/studio.py) turns an English cue preview into downloadable audio using a preset voice. |
+| Cowork | [Timetable import](backend/cowork.py) sends a single day of text to a configured Cowork agent, validates the reply and asks for review. |
+| Voice Agents | [Live Python microphone client](backend/voice_session.py) connects to a configured agent with a [break finder tool](VOICE_AGENT.md). |
 
-The last three rows describe optional workflows. They do not imply a connected Cowork account, a Studio render or a deployed voice agent.
+### How to try the new integrations
 
-**Planner budget.** The new imports and WAV previews share three attempts per IST day per server database, including failures. Set the server environment variable `FITSAATHI_PLANNER_LIMIT=0` before launch to disable them, or choose 1–3. This cap counts jobs, including a scan with bounded status polls. It is separate from the existing coach, workout voice and translation calls. The budget database stores just a date and count. Keep the data directory persistent. External providers apply their own retention and billing rules.
+**Content Studio** · Under **Between classes**, open **Dub a workout preview**, review the English cues and choose one of six languages. Choose **Create dub**, then **Check audio** after a minute. Bulbul generates the source WAV. Sarvam Dubbing translates it with the Ishita preset and voice cloning disabled. The job consumes provider credits. Audio becomes available after export. Check the translated instructions before using them. The private preview ticket expires after 30 minutes or a backend restart. Use one backend worker for this demo.
+
+**Cowork** · Set the server environment variable FITSAATHI_COWORK_AGENT_ID to a dedicated Cowork agent accessible to the configured Sarvam key. Give it no connectors or tools. Instruct it to return only a JSON array of 24-hour busy intervals, such as `[["09:00","10:00"],["10:12","11:15"]]`. Use **Import with Sarvam → Read times with Cowork**. Review each result against the original. Each import creates a new [agent session](https://docs.sarvam.ai/managed-agents/features/send-messages). Omit identifying details. Without an agent ID the button stays hidden and the [manual instructions](frontend/public/fitsaathi-cowork.md) remain available.
+
+**Voice Agents** · Follow the [desktop client guide](VOICE_AGENT.md). Use the time between two lectures as a test. The voice agent can call the public read-only tool, then return a link for you to review. This requires an externally configured agent and runs separately from browser dictation.
+
+These integrations have offline tests. Live calls depend on account access, credits and configuration. The demo video predates these additions.
+
+**Planner budget.** Timetable imports, WAV previews and dubbing jobs share three attempts per IST day per server database, including failures. Set the server environment variable `FITSAATHI_PLANNER_LIMIT=0` before launch to disable them, or choose 1–3. This cap counts jobs, including a scan with bounded status polls. It is separate from the existing coach, workout voice and translation calls. The budget database stores just a date and count. Keep the data directory persistent. External providers apply their own retention and billing rules.
 
 ## How Sarvam is used
 
@@ -89,13 +99,13 @@ The API tests mock the Sarvam client and spend no credits. Test real speech in a
 
 ## Data and hosting
 
-The browser stores profile and session history on the current origin. Optional encrypted backups are described below. Submitted voice clips go to Sarvam for transcription. Plan requests, cue text, and coach questions with goal, experience, current session summary and up to six prior chat messages go through the backend as needed. Body measurements and stored workout history stay local. The app does not save audio on the server.
+The signed-in app uses Supabase Auth and syncs profiles, measurements, sessions and coach conversations to the account. Optional encrypted backups are described below. Submitted voice clips go to Sarvam for transcription. Plan requests, cue text, and coach questions with goal, experience, current session summary and up to six prior chat messages go through the backend as needed. The app does not save audio on the server.
 
 This is a local hackathon build. The server includes payload limits and a shared per-process rate limit. Before sharing a hosted instance with a live key, use HTTPS, access controls and provider spending limits.
 
-## Optional SQLite backups
+## Optional SQLite backups for legacy guest data
 
-From **Progress → Backup and restore**, choose **Create encrypted backup**. Save the recovery code privately before leaving the screen. On a second browser connected to the same backend, paste it into **Recovery code**, preview the snapshot, then confirm replacement of the local profile and workout history. To remove a snapshot, preview it and choose **Delete server copy**. Manual backups remain separate from subsequent changes.
+These controls are for guest mode in earlier builds. The current sign-in flow uses account sync. From **Progress → Backup and restore**, choose **Create encrypted backup**. Save the recovery code privately before leaving the screen. On a second browser connected to the same backend, paste it into **Recovery code**, preview the snapshot, then confirm replacement of the local profile and workout history. To remove a snapshot, preview it and choose **Delete server copy**. Manual backups remain separate from subsequent changes.
 
 For ongoing saves on a private device, choose **Progress → Enable automatic saves** instead. Copy the recovery code and keep it private. While enabled, the app remembers it on that browser and updates one encrypted SQLite record after a profile change or workout. Check the last saved time in Progress. If the connection fails, use **Save now** to retry. A stale update cannot overwrite a newer server revision.
 

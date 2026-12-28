@@ -16,10 +16,12 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sarvamai import SarvamAI
 
 if __package__:
-    from . import breaks
+    from . import breaks, studio, cowork
     from .backups import router as backups
 else:
     import breaks
+    import studio
+    import cowork
     from backups import router as backups
 
 ROOT = Path(__file__).resolve().parent
@@ -66,7 +68,8 @@ async def bound_requests(request: Request, call_next):
     if request.url.path == "/api/status" or (
         request.method == "POST" and request.url.path in {
             "/api/intent", "/api/coach", "/api/listen", "/api/speak", "/api/translate",
-            "/api/roman", "/api/style", "/api/timetable", "/api/scan", "/api/dictate", "/api/narrate"
+            "/api/roman", "/api/style", "/api/timetable", "/api/scan", "/api/dictate", "/api/narrate",
+            "/api/dub", "/api/dub-status", "/api/cowork"
         }
     ):
         refresh_key()
@@ -304,6 +307,26 @@ def planner_call(action, value):
         raise
     except Exception as error:
         raise upstream_error(error) from None
+
+
+@app.get("/api/cowork")
+def cowork_available():
+    return {"available": bool(cowork.agent_id() and key)}
+
+
+@app.post("/api/cowork")
+def cowork_import(request: breaks.Schedule):
+    return planner_call(lambda _, text: cowork.extract(key, text), request.text)
+
+
+@app.post("/api/dub")
+def dub(request: studio.Preview):
+    return planner_call(studio.create, request)
+
+
+@app.post("/api/dub-status")
+def dub_status(request: studio.Ticket):
+    return planner_call(studio.check, request)
 
 
 @app.post("/api/timetable")

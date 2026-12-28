@@ -4,6 +4,7 @@ import {ask,request} from '../api'
 import {calendar,download,gaps,hm,sample,studioScript,type Slot} from '../breaks'
 import {dateKey} from '../training'
 import {modes,type Plan} from '../exercises'
+import StudioDub from './StudioDub'
 import {Dictate} from './Voice'
 
 async function jpeg(file:File){
@@ -34,6 +35,14 @@ export default function BetweenClasses({cloud,plan,language,apply}:Props){
   const [busy,setBusy]=useState('')
   const [notice,setNotice]=useState('')
   const [file,setFile]=useState<File>()
+  const [cowork,setCowork]=useState(false)
+  useEffect(()=>{
+    if(!cloud)return
+    const controller=new AbortController()
+    fetch('/api/cowork',{signal:controller.signal}).then(r=>r.ok?r.json():null)
+      .then(config=>setCowork(config?.available===true)).catch(()=>{})
+    return ()=>controller.abort()
+  },[cloud])
   const [recording,setRecording]=useState(false)
   const [clip,setClip]=useState<{script:string;audio:Blob}>()
   const [review,setReview]=useState(false)
@@ -41,10 +50,11 @@ export default function BetweenClasses({cloud,plan,language,apply}:Props){
   const locked=!!busy||recording
   const lang=['Marathi','Hindi'].includes(language)?language:'English'
   const script=studioScript({...plan,mode,gentle:true},lang)
+  const english=studioScript({...plan,mode,gentle:true},'English')
   function edit(text:string,imported=false){
     setInput(text);setReview(imported);setNotice('')
   }
-  async function run(kind:'scan'|'timetable'|'narrate'){
+  async function run(kind:'scan'|'timetable'|'cowork'|'narrate'){
     if(locked)return
     setBusy(kind);setNotice('')
     try{
@@ -75,6 +85,10 @@ export default function BetweenClasses({cloud,plan,language,apply}:Props){
           <label>Photo of one day<input disabled={locked} type="file" accept="image/png,image/jpeg" onChange={e=>setFile(e.target.files?.[0])}/></label>
           <button disabled={locked||!file} onClick={()=>run('scan')}><FileImage size={16}/>Read photo with Document AI</button>
           <button disabled={locked||!input.trim()} onClick={()=>run('timetable')}>Format text with Gemma 4</button>
+          {cowork&&<>
+            <small>Cowork creates a session with your busy times. Remove names and private details.</small>
+            <button disabled={locked||!input.trim()} onClick={()=>run('cowork')}>Read times with Cowork</button>
+          </>}
           <small>Imports replace the text above. Check times before choosing a gap.</small>
         </details>}
         {review&&<button className="secondary" disabled={locked||!!error} onClick={()=>setReview(false)}>I checked all busy times</button>}
@@ -106,6 +120,7 @@ export default function BetweenClasses({cloud,plan,language,apply}:Props){
       </div>
       <small>Use the instructions with your timetable in Indus Cowork. Paste the returned busy times above.</small>
     </details>
+    {cloud&&<StudioDub key={english} script={english} disabled={locked}/>}
     <div role="status">{busy?'Working on your request…':notice}</div>
   </details>
 }

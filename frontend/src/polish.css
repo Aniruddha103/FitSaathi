@@ -204,3 +204,16 @@
   .conversation .samples {max-height:75px;overflow:auto}
   .conversation .ask {margin-top:8px;padding:8px}
 }
+
+.welcome header select.language {margin-left:auto;margin-right:14px;padding:7px 10px;background:var(--ink);color:inherit;border:1px solid var(--line);border-radius:12px;max-width:32%}
+html:not(:lang(en)) :is(h1,h2,h3,button,.eyebrow,legend,label,.demo-quote,.duration,.demo-clock){letter-spacing:normal;line-height:1.35;overflow-wrap:anywhere}
+html:not(:lang(en)) .welcome-copy h1{font-size:clamp(36px,5vw,74px)}
+html:not(:lang(en)) :is(.poster h2,.demo h2){font-size:clamp(26px,3.1vw,46px)}
+html:not(:lang(en)) :is(.player,.poster-actions,.identity-bar,.samples,.pref-actions){flex-wrap:wrap}
+html:not(:lang(en)) .top nav button{padding-inline:8px;white-space:normal}
+html:not(:lang(en)) .days span{font-size:11px}
+@media(max-width:680px){
+  html:not(:lang(en)) .top nav button{font-size:11px;padding-inline:2px;min-width:0}
+  .welcome header{flex-wrap:wrap;row-gap:12px}
+  html:not(:lang(en)) .conversation header{flex-wrap:wrap}
+}

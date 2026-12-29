@@ -1,3 +1,4 @@
+import {useText} from '../i18n'
 import {useEffect,useState} from 'react'
 import {CalendarPlus,ChevronDown,Clock3,FileImage,ArrowRight,Download} from 'lucide-react'
 import {ask,request} from '../api'
@@ -25,6 +26,7 @@ async function jpeg(file:File){
 
 interface Props {routine:Routine;cloud:boolean;plan:Plan;language:string;apply:(plan:Plan)=>void}
 export default function BetweenClasses({routine,cloud,plan,language,apply}:Props){
+  const t=useText()
   const settings=routines[routine]
   const [open,setOpen]=useState(false)
   const [buffer,setBuffer]=useState(settings.buffer)
@@ -77,61 +79,61 @@ export default function BetweenClasses({routine,cloud,plan,language,apply}:Props
   }
   function asPlan(slot:Slot):Plan{return {mode,minutes:slot.end-slot.start,gentle:true}}
   return <details className="paper breaks" onToggle={e=>{setOpen(e.currentTarget.open);setNow(Date.now())}}>
-    <summary><Clock3 size={22}/><span>{settings.title}<small>{settings.hint}</small></span><ChevronDown size={19}/></summary>
+    <summary><Clock3 size={22}/><span>{t(settings.title)}<small>{t(settings.hint)}</small></span><ChevronDown size={19}/></summary>
     <div className="gap-grid">
       <div>
-        <div className="row"><label htmlFor="periods">Busy times · one day</label>
-          <button className="gap-link" disabled={locked} onClick={()=>edit(settings.times)}>Try a sample</button></div>
+        <div className="row"><label htmlFor="periods">{t("Busy times · one day")}</label>
+          <button className="gap-link" disabled={locked} onClick={()=>edit(settings.times)}>{t("Try a sample")}</button></div>
         <textarea id="periods" rows={4} maxLength={1200} disabled={locked} value={input} placeholder={settings.times} onChange={e=>edit(e.target.value,review)}/>
-        <small>One busy period per line, in 24-hour time. Times stay here unless you choose a cloud tool.</small>
-        {cloud&&<details className="gap-tools"><summary>Import with Sarvam</summary>
-          <small>Up to 3 planner requests a day, shared with audio previews. Each action sends only its selected input. Remove names and IDs first.</small>
-          <div className="row"><span>Dictate busy times · 15s</span><Dictate endpoint="dictate" disabled={!!busy} onBusy={setRecording} onText={t=>edit(t,true)}/></div>
-          <label>Photo of one day<input disabled={locked} type="file" accept="image/png,image/jpeg" onChange={e=>setFile(e.target.files?.[0])}/></label>
-          <button disabled={locked||!file} onClick={()=>run('scan')}><FileImage size={16}/>Read photo with Document AI</button>
-          <button disabled={locked||!input.trim()} onClick={()=>run('timetable')}>Format text with Gemma 4</button>
+        <small>{t("One busy period per line, in 24-hour time. Times stay here unless you choose a cloud tool.")}</small>
+        {cloud&&<details className="gap-tools"><summary>{t("Import with Sarvam")}</summary>
+          <small>{t("Up to 3 planner requests a day, shared with audio previews. Each action sends only its selected input. Remove names and IDs first.")}</small>
+          <div className="row"><span>{t("Dictate busy times · 15s")}</span><Dictate endpoint="dictate" disabled={!!busy} onBusy={setRecording} onText={t=>edit(t,true)}/></div>
+          <label>{t("Photo of one day")}<input disabled={locked} type="file" accept="image/png,image/jpeg" onChange={e=>setFile(e.target.files?.[0])}/></label>
+          <button disabled={locked||!file} onClick={()=>run('scan')}><FileImage size={16}/>{t("Read photo with Document AI")}</button>
+          <button disabled={locked||!input.trim()} onClick={()=>run('timetable')}>{t("Format text with Gemma 4")}</button>
           {cowork&&<>
-            <small>Cowork creates a session with your busy times. Remove names and private details.</small>
-            <button disabled={locked||!input.trim()} onClick={()=>run('cowork')}>Read times with Cowork</button>
+            <small>{t("Cowork creates a session with your busy times. Remove names and private details.")}</small>
+            <button disabled={locked||!input.trim()} onClick={()=>run('cowork')}>{t("Read times with Cowork")}</button>
           </>}
-          <small>Imports replace the text above. Check times before choosing a gap.</small>
+          <small>{t("Imports replace the text above. Check times before choosing a gap.")}</small>
         </details>}
-        {review&&<button className="secondary" disabled={locked||!!error} onClick={()=>setReview(false)}>I checked all busy times</button>}
+        {review&&<button className="secondary" disabled={locked||!!error} onClick={()=>setReview(false)}>{t("I checked all busy times")}</button>}
       </div>
       <div>
-        <div className="row"><label htmlFor="day">Workout date</label><input id="day" type="date" min={dateKey()} value={date} onChange={e=>setDate(e.target.value)}/></div>
-        <div className="gap-tabs">{(['desk','quiet'] as const).map(m=><button key={m} aria-pressed={mode===m} onClick={()=>setMode(m)}>{modes[m].name}</button>)}</div>
+        <div className="row"><label htmlFor="day">{t("Workout date")}</label><input id="day" type="date" min={dateKey()} value={date} onChange={e=>setDate(e.target.value)}/></div>
+        <div className="gap-tabs">{(['desk','quiet'] as const).map(m=><button key={m} aria-pressed={mode===m} onClick={()=>setMode(m)}>{t(modes[m].name)}</button>)}</div>
         <div className="row">
-          <label htmlFor="buffer">Time on each side</label>
+          <label htmlFor="buffer">{t("Time on each side")}</label>
           <select id="buffer" value={buffer} onChange={e=>setBuffer(Number(e.target.value))}>
-            {[0,1,2,3,5].map(n=><option key={n} value={n}>{n} min</option>)}
+            {[0,1,2,3,5].map(n=><option key={n} value={n}>{n} {t("min")}</option>)}
           </select>
         </div>
-        <small>Up to {plan.minutes} min per session, including rest. Short gaps get shorter sessions.</small>
-        {!input.trim()?<p className="muted">Enter at least two busy periods or try the sample to find a break.</p>:error?<p role="status">{error}</p>:
+        <small>{t.code==='en'?<>Up to {plan.minutes} min per session, including rest. Short gaps get shorter sessions.</>:<>≤ {plan.minutes} {t('min')} · {t('move')} + {t('Rest')}</>}</small>
+        {!input.trim()?<p className="muted">{t("Enter at least two busy periods or try the sample to find a break.")}</p>:error?<p role="status">{t(error)}</p>:
           slots.map(slot=>{
             const selected=asPlan(slot)
             const past=!date||new Date(date+'T'+hm(slot.start)).getTime()<=now
             return <div className="gap-slot" key={slot.start}>
-              <div><b>{hm(slot.start)} – {hm(slot.end)}</b><small>{selected.minutes} min · {past?'Choose a future date':'Gentle'}</small></div>
-              <button disabled={locked||review||past} aria-label={'Calendar reminder at '+hm(slot.start)} title="Save calendar reminder" onClick={()=>download('FitSaathi.ics',new Blob([calendar(date,slot,selected)],{type:'text/calendar'}))}><CalendarPlus size={18}/></button>
-              <button disabled={locked||review} onClick={()=>{apply(selected);window.scrollTo(0,0)}}>Use plan <ArrowRight size={15}/></button>
+              <div><b>{hm(slot.start)} – {hm(slot.end)}</b><small>{selected.minutes} {t('min')} · {past?t('Choose a future date'):t('Gentle')}</small></div>
+              <button disabled={locked||review||past} aria-label={t('Save calendar reminder')+' '+hm(slot.start)} title={t("Save calendar reminder")} onClick={()=>download('FitSaathi.ics',new Blob([calendar(date,slot,selected)],{type:'text/calendar'}))}><CalendarPlus size={18}/></button>
+              <button disabled={locked||review} onClick={()=>{apply(selected);window.scrollTo(0,0)}}>{t("Use plan")} <ArrowRight size={15}/></button>
             </div>
           })}
       </div>
     </div>
-    <details className="gap-tools"><summary>Take your routine offline</summary>
-      <small>Preview the moves for {modes[mode].name} in {lang}. Each cue plays once. The workout timer runs separately.</small>
+    <details className="gap-tools"><summary>{t("Take your routine offline")}</summary>
+      <small>{t(modes[mode].name)} · {t(lang)} · {t('Audio')} × 1</small>
       <p className="gap-script">{script}</p>
       <div className="gap-actions">
-        <button onClick={()=>download('FitSaathi-script.txt',new Blob([script],{type:'text/plain'}))}><Download size={16}/>Content Studio script</button>
+        <button onClick={()=>download('FitSaathi-script.txt',new Blob([script],{type:'text/plain'}))}><Download size={16}/>{t("Content Studio script")}</button>
         {cloud&&<button disabled={locked} onClick={()=>clip?.script===script?download('FitSaathi-preview.wav',clip.audio):run('narrate')}>
-          {clip?.script===script?'Save WAV again':'Generate WAV · 1 request'}</button>}
-        <a href="./fitsaathi-cowork.md" download>Get Cowork instructions</a>
+          {clip?.script===script?t('Save WAV again'):t('Generate WAV · 1 request')}</button>}
+        <a href="./fitsaathi-cowork.md" download>{t("Get Cowork instructions")}</a>
       </div>
-      <small>Use the instructions with your schedule in Indus Cowork. Paste the returned busy times above.</small>
+      <small>{t("Use the instructions with your schedule in Indus Cowork. Paste the returned busy times above.")}</small>
     </details>
     {cloud&&<StudioDub key={english} script={english} disabled={locked}/>}
-    <div role="status">{busy?'Working on your request…':notice}</div>
+    <div role="status">{busy?t('Working on your request…'):notice}</div>
   </details>
 }

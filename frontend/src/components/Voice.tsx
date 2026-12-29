@@ -1,8 +1,10 @@
+import {useText} from '../i18n'
 import {useEffect,useRef,useState} from 'react'
 import {Mic,Square,Volume2,LoaderCircle} from 'lucide-react'
 import {ask,request} from '../api'
 
 export function Dictate({onText,disabled=false,endpoint="listen",onBusy}:{onText:(value:string)=>void;disabled?:boolean;endpoint?:"listen"|"dictate";onBusy?:(busy:boolean)=>void}){
+  const t=useText()
   const recorder=useRef<MediaRecorder|null>(null)
   const [stage,setStage]=useState('idle')
   const [error,setError]=useState('')
@@ -47,7 +49,7 @@ export function Dictate({onText,disabled=false,endpoint="listen",onBusy}:{onText
           const {text}=await ask<{text:string}>(endpoint,{audio:url.split(',')[1],mime})
           if(!text)throw Error()
           if(alive.current)onText(text)
-        }catch{setError('No transcript. Try speaking again or type your request.')}
+        }catch{setError(t('No transcript. Try speaking again or type your request.'))}
         finally{setStage('idle');onBusy?.(false)}
       }
       r.start()
@@ -55,20 +57,21 @@ export function Dictate({onText,disabled=false,endpoint="listen",onBusy}:{onText
     }catch{
       stream?.getTracks().forEach(t=>t.stop())
       onBusy?.(false)
-      setError('Mic unavailable. Allow microphone access on HTTPS or localhost, or type instead.')
+      setError(t('Mic unavailable. Allow microphone access on HTTPS or localhost, or type instead.'))
       setStage('idle')
     }
   }
   return <span className="voice-control">
     <button type="button" className={'icon-btn '+(stage==='recording'?'live':'')} disabled={disabled||stage==='waiting'}
-      title="Dictate up to 15 seconds with Sarvam" aria-label={stage==='recording'?'Stop recording':'Speak your request'} onClick={toggle}>
+      title={t("Dictate up to 15 seconds with Sarvam")} aria-label={stage==='recording'?t('Stop recording'):t('Speak your request')} onClick={toggle}>
       {stage==='recording'?<Square size={17} fill="currentColor"/>:stage==='waiting'?<LoaderCircle className="animate-spin"/>:<Mic size={19}/>}
     </button>
-    {(error||stage==='recording')&&<span className="voice-tip" role="status" onClick={()=>setError('')}>{error||'Listening · Tap to stop'}</span>}
+    {(error||stage==='recording')&&<span className="voice-tip" role="status" onClick={()=>setError('')}>{error?t(error):'Listening · Tap to stop'}</span>}
   </span>
 }
 
 export function Listen({text,language,auto=false}:{text:string;language:string;auto?:boolean}){
+  const t=useText()
   const [manual,setManual]=useState(false)
   const [error,setError]=useState(false)
   const [busy,setBusy]=useState(false)
@@ -105,5 +108,5 @@ export function Listen({text,language,auto=false}:{text:string;language:string;a
     if(active){setManual(false);setMuted(true);setBusy(false);setPlaying(false)}
     else{setManual(true);setMuted(false)}
   }}>{busy?<LoaderCircle className="animate-spin" size={15}/>:playing?<Square size={13}/>:<Volume2 size={16}/>}
-    {busy?'Loading voice':playing?'Stop audio':'Listen'}</button>{error&&<small role="alert">Audio unavailable. Tap to retry.</small>}</span>
+    {busy?t('Loading voice'):playing?t('Stop audio'):t('Listen')}</button>{error&&<small role="alert">{t("Audio unavailable. Tap to retry.")}</small>}</span>
 }

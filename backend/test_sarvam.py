@@ -44,6 +44,19 @@ class TestSarvam(unittest.TestCase):
         self.assertIn("Marathi", messages[0]["content"])
         self.assertEqual(messages[1]["content"], "test")
 
+    def test_coach_continues_without_the_stock_intro(self):
+        self.answer("Hey! I'm FitSaathi, your AI fitness coach.\n\nRest for 30 seconds.")
+        body = dict(question="How long?", goal="Fitness", level="Beginner",
+                    history=[dict(role="user", content="Can I rest?"),
+                             dict(role="assistant", content="Hi! I’m FitSaathi. Yes.")])
+        response = self.api.post("/api/coach", json=body)
+        self.assertEqual(response.json()["reply"], "Rest for 30 seconds.")
+        turns = self.cloud.chat.completions_v2.call_args.kwargs["messages"]
+        self.assertEqual(turns[2]["content"], "Yes.")
+        self.assertIn("How long?", turns[-1]["content"])
+        self.assertEqual(self.cloud.chat.completions_v2.call_count, 1)
+        self.assertEqual(main.coach_text("Open FitSaathi."), "Open FitSaathi.")
+
     def test_voice(self):
         raw = base64.b64encode(b"audio").decode()
         self.cloud.speech_to_text.transcribe.return_value.transcript = "chair"

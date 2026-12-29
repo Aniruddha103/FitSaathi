@@ -1,3 +1,4 @@
+import {useText} from '../i18n'
 import {useEffect,useRef,useState} from 'react'
 import {ArrowLeft, Check, Pause, Play, Volume2, VolumeX, X} from 'lucide-react'
 import {ask} from '../api'
@@ -14,6 +15,7 @@ interface Props {
 }
 
 function Guidance({move,language,cloud,auto}:{move:Move;language:string;cloud:boolean;auto:boolean}){
+  const t=useText()
   const {text}=cue(move,language)
   const needsTranslation=!['English','Marathi','Hindi'].includes(language)
   const [translation,setTranslation]=useState('')
@@ -28,12 +30,13 @@ function Guidance({move,language,cloud,auto}:{move:Move;language:string;cloud:bo
   const ready=!needsTranslation||translation
   return <div className="guidance">
     <p>{translation||text}</p>
-    {!ready&&<small>{!cloud||failed?'English cue · Translation unavailable':'Translating…'}</small>}
+    {!ready&&<small>{!cloud||failed?t('English cue · Translation unavailable'):t('Translating…')}</small>}
     {cloud&&ready&&<Listen key={String(auto)} text={translation||text} language={language} auto={auto}/>}
   </div>
 }
 
 export default function Session({plan,language,cloud,save,exit}:Props){
+  const t=useText()
   const [elapsed,setElapsed]=useState(0)
   const [playing,setPlaying]=useState(true)
   const [voice,setVoice]=useState(false)
@@ -76,35 +79,35 @@ export default function Session({plan,language,cloud,save,exit}:Props){
   if(done||ending)return <main className="studio">
     <section className="paper wrapup">
       <Check size={42} color="var(--lime)"/>
-      <h1>{done?'Session complete':'Finish early?'}</h1>
-      <p>{title} · {clock(Math.min(seconds,total))}</p>
+      <h1>{done?t('Session complete'):t('Finish early?')}</h1>
+      <p>{t(title)} · {clock(Math.min(seconds,total))}</p>
       {seconds>0&&<>
-        <h3>How did that feel?</h3>
-        <p className="muted">Choose to save your session. A hard day adds more rest to your next plan.</p>
-        <div className="rating">{(['easy','right','hard'] as const).map((v,i)=><button key={v} onClick={()=>finish(v)}>{['Easy','Just right','Hard'][i]}</button>)}</div>
+        <h3>{t("How did that feel?")}</h3>
+        <p className="muted">{t("Choose to save your session. A hard day adds more rest to your next plan.")}</p>
+        <div className="rating">{(['easy','right','hard'] as const).map((v,i)=><button key={v} onClick={()=>finish(v)}>{t(['Easy','Just right','Hard'][i])}</button>)}</div>
       </>}
-      {!done&&<button className="primary" onClick={resume}><ArrowLeft size={17}/>Resume session</button>}
-      <button className="subtle" onClick={exit}>Discard session</button>
+      {!done&&<button className="primary" onClick={resume}><ArrowLeft size={17}/>{t("Resume session")}</button>}
+      <button className="subtle" onClick={exit}>{t("Discard session")}</button>
     </section>
   </main>
   return <main className="studio">
     <section className="paper timer">
-      <div className="row"><strong>{title} · {clock(total-seconds)} left</strong><button onClick={()=>{if(playing)pause();setEnding(true)}}><X size={17}/> End session</button></div>
+      <div className="row"><strong>{t(title)} · {clock(total-seconds)} {t("left")}</strong><button onClick={()=>{if(playing)pause();setEnding(true)}}><X size={17}/> {t("End session")}</button></div>
       <div className="segments">{moves.map((_,i)=><i key={i} className={i<=index?'on':''}/>)}</div>
-      <div className="eyebrow">{playing?(resting?'RECOVER':'MOVE'):'PAUSED'} · {index+1} / {moves.length}</div>
-      <h1 aria-live="polite">{cue(current).name}</h1>
+      <div className="eyebrow">{playing?(resting?t('RECOVER'):t('MOVE')):t('PAUSED')} · {index+1} / {moves.length}</div>
+      <h1 aria-live="polite">{t(cue(current).name)}</h1>
       <div className="dial" style={{background:'conic-gradient('+(resting?'#a5d4fe':'var(--lime)')+' '+100*remaining/length+'%, #29302e 0)'}}>
-        <div><b>{clock(remaining)}</b><small>{clock(seconds)} elapsed</small></div>
+        <div><b>{clock(remaining)}</b><small>{clock(seconds)} {t("elapsed")}</small></div>
       </div>
       <Guidance key={index+current} move={current} language={language} cloud={cloud} auto={voice&&playing}/>
       <div className="player">
-        {cloud&&<button className="icon-btn" aria-pressed={voice} title="Automatic voice cues" aria-label="Automatic voice cues" onClick={()=>setVoice(!voice)}>{voice?<Volume2/>:<VolumeX/>}</button>}
-        <button className="primary" onClick={playing?pause:resume}>{playing?<Pause/>:<Play/>}{playing?'Pause':'Resume'}</button>
-        {!resting&&<button className="secondary" onClick={()=>setMoves(moves.map((m,i)=>i!==index?m:m==='roll'?'wrist':'roll'))}>Swap move</button>}
+        {cloud&&<button className="icon-btn" aria-pressed={voice} title={t("Automatic voice cues")} aria-label={t("Automatic voice cues")} onClick={()=>setVoice(!voice)}>{voice?<Volume2/>:<VolumeX/>}</button>}
+        <button className="primary" onClick={playing?pause:resume}>{playing?<Pause/>:<Play/>}{playing?t('Pause'):t('Resume')}</button>
+        {!resting&&<button className="secondary" onClick={()=>setMoves(moves.map((m,i)=>i!==index?m:m==='roll'?'wrist':'roll'))}>{t("Swap move")}</button>}
       </div>
-      <p className="muted">Up next · {resting?(moves[index+1]?cue(moves[index+1]).name:'Check out'):'Rest'}</p>
-      {!easy&&<button className="subtle" onClick={()=>setEasy(true)}>Make it easier · 30s rest</button>}
-      <p className="fine">Move at a comfortable pace. Stop if you feel pain.</p>
+      <p className="muted">{t('Up next')} · {resting?(moves[index+1]?t(cue(moves[index+1]).name):t('Check out')):t('Rest')}</p>
+      {!easy&&<button className="subtle" onClick={()=>setEasy(true)}>{t("Make it easier · 30s rest")}</button>}
+      <p className="fine">{t("Move at a comfortable pace. Stop if you feel pain.")}</p>
     </section>
   </main>
 }

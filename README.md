@@ -20,7 +20,7 @@
 | --- | --- |
 | Flexible day, Home & family, Workday, Student, Shift work or Retired | Changes examples, coach context, sample busy periods and the starting buffer around a break. |
 | Preferred style and pace | Choose a specific workout or let your goal pick it. Use 40 seconds of movement and 20 of rest, or 30 of each. |
-| Duration, weekly target and language | Sets the initial session length, progress goal and coach language. |
+| Duration, weekly target and language | Sets the initial session length, progress goal and interface and coach language. All 11 interface languages are bundled locally. Saved chats retain their original text. |
 
 Existing accounts default to a flexible day. Your age and measurements are optional. They never determine whether you study or work, and FitSaathi leaves them out of the coach context. You can change each preference without resetting your workout history or chats.
 
@@ -72,7 +72,7 @@ These integrations have offline tests. Live calls depend on account access, cred
 
 ### Voice demo
 
-In AI Coach, leave **Match my message language** enabled. Speak or type “मला खुर्चीवर बसून तीन मिनिटे व्यायाम करायचा आहे.” Send the reviewed text. Check the detected language under the reply, then try **Listen** and **Roman script**. Tap **Find a workout with Prism** to submit that question for a style suggestion. Review duration and movements on Today before starting. Style matching is optional and uses a 0.75 confidence threshold. The app reads durations locally for this shortcut.
+In AI Coach, enable **Match my message language**. Speak or type “मला खुर्चीवर बसून तीन मिनिटे व्यायाम करायचा आहे.” Send the reviewed text. Check the detected language under the reply, then try **Listen** and **Roman script**. Tap **Find a workout with Prism** to submit that question for a style suggestion. Review duration and movements on Today before starting. Style matching is optional and uses a 0.75 confidence threshold. The app reads durations locally for this shortcut.
 
 The coach language selector covers English, Marathi, Hindi, Tamil, Telugu, Bengali, Kannada, Malayalam, Gujarati, Punjabi and Odia. The interface is in English. All 11 languages include three preset workout requests with offline fallback. Local mode supports simple keywords and built-in cues in English, Marathi and Hindi. The local text coach uses rules to suggest a plan, change rest intervals and explain progress. Select **Review this plan** to apply a suggestion. Voice, other translations and open-ended coaching require a server key and network access.
 

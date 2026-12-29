@@ -1,8 +1,9 @@
+import {initialLanguage,useLanguage} from '../i18n'
 import {useEffect, useState} from 'react'
 import {AudioLines, ArrowRight, ShieldCheck, Zap} from 'lucide-react'
 import {callbackMessage,googleOptions} from '../authOptions'
 import {supabase} from '../useSync'
-import {cue,localRequest,modes,movesFor} from '../exercises'
+import {languages,languageNames,cue,localRequest,modes,movesFor} from '../exercises'
 import {defaultProfile,examplesFor,preferredPlan} from '../preferences'
 
 const examples = [
@@ -24,10 +25,12 @@ function GoogleIcon(){
 export default function Welcome(){
   const [busy,setBusy]=useState(false)
   const [notice,setNotice]=useState(initialNotice)
-  const [selected,setSelected]=useState(0)
-  const {lang,code,index}=examples[selected]
+  const [ui,setUi]=useState(initialLanguage)
+  const t=useLanguage(ui)
+  const [selected,setSelected]=useState(()=>examples.findIndex(x=>x.lang===ui))
+  const {lang,code,index}=examples[selected]??{lang:ui,code:t.code,index:0}
   const request=examplesFor({...defaultProfile,language:lang})[index].text
-  const {plan}=localRequest(request,preferredPlan(defaultProfile))
+  const {plan}=localRequest(selected<0?examplesFor(defaultProfile)[0].text:request,preferredPlan(defaultProfile))
   const first=cue(movesFor(plan)[0],lang)
   useEffect(()=>{
     const reset=()=>setBusy(false)
@@ -42,41 +45,43 @@ export default function Welcome(){
       const {error}=await supabase.auth.signInWithOAuth(googleOptions(location.origin))
       if(error)throw error
     }catch{
-      setNotice('Couldn’t reach Google. Check your connection and try again.')
+      setNotice(t('Couldn’t reach Google. Check your connection and try again.'))
       setBusy(false)
     }
   }
   return <main className="welcome">
     <header>
       <div className="brand"><span><Zap size={21} fill="currentColor"/></span>FitSaathi<span>.</span></div>
-      <a href="/privacy/">Privacy</a>
+      <select className="language" aria-label={t('Language')} value={ui} onChange={e=>{setUi(e.target.value);setSelected(examples.findIndex(x=>x.lang===e.target.value))}}>
+        {languageNames.map((n,i)=><option key={n} value={n}>{languages[i]}</option>)}
+      </select><a href="/privacy/">{t("Privacy")}</a>
     </header>
     <div className="welcome-grid">
       <section className="welcome-copy">
-        <p className="eyebrow"><AudioLines size={19}/> Powered by Sarvam AI</p>
-        <h1>Move on<br/>your <em>time.</em></h1>
-        <p>Tell FitSaathi how many minutes you have, in your own language. Get a guided workout with breaks built in.</p>
+        <p className="eyebrow"><AudioLines size={19}/> {t("Powered by Sarvam AI")}</p>
+        <h1>{ui==='English'?<>Move on<br/>your <em>time.</em></>:t('Move on your time.')}</h1>
+        <p>{t("Tell FitSaathi how many minutes you have, in your own language. Get a guided workout with breaks built in.")}</p>
         <button className="google-btn" disabled={busy} onClick={()=>void signIn()}>
-          <GoogleIcon/>{busy?'Opening Google…':'Continue with Google'}<ArrowRight size={18}/>
+          <GoogleIcon/>{busy?t('Opening Google…'):t('Continue with Google')}<ArrowRight size={18}/>
         </button>
-        {notice&&<p role="alert" className="notice">{notice}</p>}
-        <small><ShieldCheck size={16}/>Sign in to save your preferences and progress.</small>
+        {notice&&<p role="alert" className="notice">{t(notice)}</p>}
+        <small><ShieldCheck size={16}/>{t("Sign in to save your preferences and progress.")}</small>
       </section>
-      <section className={'demo '+plan.mode} aria-label="Workout examples">
-        <div className="demo-choices" role="group" aria-label="Example language">
-          {examples.map(({label,code},i)=><button lang={code} key={label} aria-pressed={selected===i} onClick={()=>setSelected(i)}>{label}</button>)}
+      <section className={'demo '+plan.mode} aria-label={t("Workout examples")}>
+        <div className="demo-choices" role="group" aria-label={t("Example language")}>
+          {examples.map(({label,code},i)=><button lang={code} key={label} aria-pressed={selected===i} onClick={()=>{setSelected(i);setUi(examples[i].lang)}}>{t(label)}</button>)}
         </div>
         <div className="demo-content" key={lang} aria-live="polite">
           <p lang={code} className="demo-quote">“{request}”</p>
-          <div className="demo-clock"><b>{String(plan.minutes).padStart(2,'0')}</b> min</div>
-          <h2>{modes[plan.mode].name}</h2>
-          <p className="demo-meta">{plan.gentle?'30s move · 30s rest':'40s move · 20s rest'}</p>
+          <div className="demo-clock"><b>{String(plan.minutes).padStart(2,'0')}</b> {t("min")}</div>
+          <h2>{t(modes[plan.mode].name)}</h2>
+          <p className="demo-meta">{t.pace(plan.gentle?30:40)}</p>
           <div className="demo-cue">
-            <AudioLines size={23}/><div><strong>First move · {first.name}</strong><p lang={code}>{first.text}</p></div>
+            <AudioLines size={23}/><div><strong>{t('First move')} · {t(first.name)}</strong><p lang={code}>{selected<0?t('Gentle'):first.text}</p></div>
           </div>
         </div>
       </section>
     </div>
-    <div className="welcome-foot"><span>1–30 minute sessions</span><span>11 coach languages</span><span>Voice &amp; text</span></div>
+    <div className="welcome-foot"><span>{t("1–30 minute sessions")}</span><span>{t("11 coach languages")}</span><span>{t("Voice & text")}</span></div>
   </main>
 }

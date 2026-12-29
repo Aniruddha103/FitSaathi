@@ -3,6 +3,7 @@ import base64
 import binascii
 import json
 import os
+import re
 import time
 from collections import deque
 from pathlib import Path
@@ -195,6 +196,19 @@ def interpret(request: IntentRequest):
         raise upstream_error(error) from None
 
 
+# Remove only the stock opening, never a later mention or a user's text.
+_INTRO = re.compile(
+    r"^\s*[*_]*(?:(?:hey|hello|hi)(?: there)?[!,.\s*_]+)?"
+    r"(?:i(?:['’]m| am)|this is)\s+[*_]*fit\s*saathi\b[*_]*"
+    r"(?:,?\s+your (?:personal |ai |virtual )*(?:fitness |workout )?(?:coach|assistant|companion|buddy))?"
+    r"[!.,:—–\s*_]*", re.I,
+)
+
+
+def coach_text(text):
+    return _INTRO.sub("", text.strip(), count=1).strip()
+
+
 @app.post("/api/coach")
 def fitness_coach(request: CoachRequest):
     language = request.language
@@ -212,8 +226,9 @@ def fitness_coach(request: CoachRequest):
             pass  # Language detection is optional. Keep the selected preference.
     instruction = (
         f"You're FitSaathi. Answer in {language} in its native script. "
-        "Answer the actual question first in a natural, encouraging voice. For a greeting, "
-        "introduce yourself briefly and offer two concrete choices based on today's session. "
+        "Start directly with the answer. Never open with a greeting, your name or a self-introduction. "
+        "If the user only greets you, offer one relevant choice based on today's session. "
+        "For follow-ups, continue the previous conversation without repeating your first answer. "
         "For a straightforward question give a direct explanation with an example. "
         "For plans and detailed requests aim for 150-260 words when useful. Use the user's "
         "goal, level, available time, space and earlier messages. Avoid repeating the profile. "
@@ -229,14 +244,19 @@ def fitness_coach(request: CoachRequest):
         "You cannot change the app. Users can set time, quiet, chair, strength or cardio on Today."
     )
     context = json.dumps({"goal": request.goal, "level": request.level, "session": request.session})
+    history = []
+    for turn in request.history:
+        content = coach_text(turn.content) if turn.role == "assistant" else turn.content
+        if content:
+            history.append({"role": turn.role, "content": content})
     try:
         result = client.chat.completions_v2(
             model=MODEL, max_tokens=1400,
             messages=[{"role": "system", "content": instruction},
-                      *[turn.model_dump() for turn in request.history],
+                      *history,
                       {"role": "user", "content": f"Context: {context}\nQuestion: {request.question}"}],
         )
-        answer = result.choices[0].message.content.strip()
+        answer = coach_text(result.choices[0].message.content)
         if not answer:
             raise ValueError("Empty response")
         return {"reply": answer, "language": language, "detected": detected}

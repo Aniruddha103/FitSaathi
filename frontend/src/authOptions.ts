@@ -1,20 +1,13 @@
-export async function hasGoogle(url:string, publicKey:string, signal:AbortSignal) {
-  try {
-    const response=await fetch(url+'/auth/v1/settings',{
-      headers:{apikey:publicKey},cache:'no-store',
-      signal:AbortSignal.any([signal,AbortSignal.timeout(6500)]),
-    })
-    return response.ok && (await response.json())?.external?.google===true
-  } catch { return false }
+// Always offer the configured Google flow, even if a settings lookup would time out.
+export function googleOptions(origin:string){
+  return {provider:'google' as const,options:{redirectTo:origin+'/',queryParams:{prompt:'select_account'}}}
 }
 
-export function signInMessage(error:unknown,google:boolean){
-  if(error instanceof Error){
-    if(('code' in error && error.code==='over_email_send_rate_limit') || /email rate limit/i.test(error.message)){
-      return 'Confirmation emails are temporarily limited. '+(google?'Continue with Google using the same email, or try email signup later.':'Check your inbox and spam folder for an existing link, or try again later.')
-    }
-    if('status' in error && error.status===429)return 'Too many attempts. Please wait before trying again.'
-    return error.message
-  }
-  return 'Unable to connect. Please retry.'
+export function callbackMessage(hash:string,search:string){
+  const query=new URLSearchParams(search)
+  const fragment=new URLSearchParams(hash.slice(1))
+  const code=query.get('error')||fragment.get('error')
+  if(!code)return ''
+  return code==='access_denied'?'Sign-in was cancelled. You can try again when you’re ready.':
+    'Google sign-in didn’t finish. Check your connection and try again.'
 }

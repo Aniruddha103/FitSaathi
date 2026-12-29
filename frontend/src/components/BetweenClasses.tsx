@@ -1,7 +1,8 @@
 import {useEffect,useState} from 'react'
 import {CalendarPlus,ChevronDown,Clock3,FileImage,ArrowRight,Download} from 'lucide-react'
 import {ask,request} from '../api'
-import {calendar,download,gaps,hm,sample,studioScript,type Slot} from '../breaks'
+import {calendar,download,gaps,hm,studioScript,type Slot} from '../breaks'
+import {routines,type Routine} from '../preferences'
 import {dateKey} from '../training'
 import {modes,type Plan} from '../exercises'
 import StudioDub from './StudioDub'
@@ -22,31 +23,35 @@ async function jpeg(file:File){
   return canvas.toDataURL('image/jpeg',.8).split(',')[1]
 }
 
-interface Props {cloud:boolean;plan:Plan;language:string;apply:(plan:Plan)=>void}
-export default function BetweenClasses({cloud,plan,language,apply}:Props){
+interface Props {routine:Routine;cloud:boolean;plan:Plan;language:string;apply:(plan:Plan)=>void}
+export default function BetweenClasses({routine,cloud,plan,language,apply}:Props){
+  const settings=routines[routine]
+  const [open,setOpen]=useState(false)
+  const [buffer,setBuffer]=useState(settings.buffer)
   const [now,setNow]=useState(()=>Date.now())
   useEffect(()=>{
+    if(!open)return
     const timer=setInterval(()=>setNow(Date.now()),30000)
     return ()=>clearInterval(timer)
-  },[])
+  },[open])
   const [input,setInput]=useState('')
   const [date,setDate]=useState(dateKey(1))
-  const [mode,setMode]=useState<'desk'|'quiet'>('desk')
+  const [mode,setMode]=useState<'desk'|'quiet'>(plan.mode==='quiet'?'quiet':'desk')
   const [busy,setBusy]=useState('')
   const [notice,setNotice]=useState('')
   const [file,setFile]=useState<File>()
   const [cowork,setCowork]=useState(false)
   useEffect(()=>{
-    if(!cloud)return
+    if(!cloud||!open)return
     const controller=new AbortController()
     fetch('/api/cowork',{signal:controller.signal}).then(r=>r.ok?r.json():null)
       .then(config=>setCowork(config?.available===true)).catch(()=>{})
     return ()=>controller.abort()
-  },[cloud])
+  },[cloud,open])
   const [recording,setRecording]=useState(false)
   const [clip,setClip]=useState<{script:string;audio:Blob}>()
   const [review,setReview]=useState(false)
-  const {slots,error}=gaps(input,plan.minutes)
+  const {slots,error}=gaps(input,plan.minutes,buffer)
   const locked=!!busy||recording
   const lang=['Marathi','Hindi'].includes(language)?language:'English'
   const script=studioScript({...plan,mode,gentle:true},lang)
@@ -71,14 +76,14 @@ export default function BetweenClasses({cloud,plan,language,apply}:Props){
     finally{setBusy('')}
   }
   function asPlan(slot:Slot):Plan{return {mode,minutes:slot.end-slot.start,gentle:true}}
-  return <details className="paper breaks">
-    <summary><Clock3 size={22}/><span>Between classes<small>Find a workout that fits your timetable</small></span><ChevronDown size={19}/></summary>
+  return <details className="paper breaks" onToggle={e=>{setOpen(e.currentTarget.open);setNow(Date.now())}}>
+    <summary><Clock3 size={22}/><span>{settings.title}<small>{settings.hint}</small></span><ChevronDown size={19}/></summary>
     <div className="gap-grid">
       <div>
         <div className="row"><label htmlFor="periods">Busy times · one day</label>
-          <button className="gap-link" disabled={locked} onClick={()=>edit(sample)}>Try a sample</button></div>
-        <textarea id="periods" rows={4} maxLength={1200} disabled={locked} value={input} placeholder={sample} onChange={e=>edit(e.target.value,review)}/>
-        <small>One class per line, in 24-hour time. Times stay here unless you choose a cloud tool.</small>
+          <button className="gap-link" disabled={locked} onClick={()=>edit(settings.times)}>Try a sample</button></div>
+        <textarea id="periods" rows={4} maxLength={1200} disabled={locked} value={input} placeholder={settings.times} onChange={e=>edit(e.target.value,review)}/>
+        <small>One busy period per line, in 24-hour time. Times stay here unless you choose a cloud tool.</small>
         {cloud&&<details className="gap-tools"><summary>Import with Sarvam</summary>
           <small>Up to 3 planner requests a day, shared with audio previews. Each action sends only its selected input. Remove names and IDs first.</small>
           <div className="row"><span>Dictate busy times · 15s</span><Dictate endpoint="dictate" disabled={!!busy} onBusy={setRecording} onText={t=>edit(t,true)}/></div>
@@ -96,8 +101,14 @@ export default function BetweenClasses({cloud,plan,language,apply}:Props){
       <div>
         <div className="row"><label htmlFor="day">Workout date</label><input id="day" type="date" min={dateKey()} value={date} onChange={e=>setDate(e.target.value)}/></div>
         <div className="gap-tabs">{(['desk','quiet'] as const).map(m=><button key={m} aria-pressed={mode===m} onClick={()=>setMode(m)}>{modes[m].name}</button>)}</div>
-        <small>Target {plan.minutes} min · 2 min on each side to change rooms. Short gaps get shorter sessions.</small>
-        {!input.trim()?<p className="muted">Enter two classes or try the sample to see your breaks.</p>:error?<p role="status">{error}</p>:
+        <div className="row">
+          <label htmlFor="buffer">Time on each side</label>
+          <select id="buffer" value={buffer} onChange={e=>setBuffer(Number(e.target.value))}>
+            {[0,1,2,3,5].map(n=><option key={n} value={n}>{n} min</option>)}
+          </select>
+        </div>
+        <small>Up to {plan.minutes} min per session, including rest. Short gaps get shorter sessions.</small>
+        {!input.trim()?<p className="muted">Enter at least two busy periods or try the sample to find a break.</p>:error?<p role="status">{error}</p>:
           slots.map(slot=>{
             const selected=asPlan(slot)
             const past=!date||new Date(date+'T'+hm(slot.start)).getTime()<=now
@@ -118,7 +129,7 @@ export default function BetweenClasses({cloud,plan,language,apply}:Props){
           {clip?.script===script?'Save WAV again':'Generate WAV · 1 request'}</button>}
         <a href="./fitsaathi-cowork.md" download>Get Cowork instructions</a>
       </div>
-      <small>Use the instructions with your timetable in Indus Cowork. Paste the returned busy times above.</small>
+      <small>Use the instructions with your schedule in Indus Cowork. Paste the returned busy times above.</small>
     </details>
     {cloud&&<StudioDub key={english} script={english} disabled={locked}/>}
     <div role="status">{busy?'Working on your request…':notice}</div>

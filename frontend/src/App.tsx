@@ -1,22 +1,24 @@
-import {useEffect,useState} from 'react'
+import {lazy,Suspense,useEffect,useState} from 'react'
+import {defaultProfile, preferredPlan, routineFor, routines, sessionSummary} from './preferences'
 import {
   Activity, ArrowRight, Bell, ChartNoAxesColumn, Check, Dumbbell, Flame, Globe2, House, MessageCircle,
   Clock3, Settings2, Zap, Armchair, Footprints, Wind,
 } from 'lucide-react'
 import useAutoSave from './components/AutoSave'
 import Backup from './components/Backup'
-import Account,{AccountGate} from './components/Account'
+import Account from './components/Account'
 import {supabase,useSync,type Member} from './useSync'
 import {validateSnapshot,type Snapshot} from './backup'
 import BetweenClasses from './components/BetweenClasses'
 import {download,reviewPlan} from './breaks'
 import WorkoutPlan from './components/WorkoutPlan'
 import Session from './components/Session'
-import AICoach,{type SavedChat} from './components/AICoach'
+import type {SavedChat} from './components/AICoach'
 import Onboarding,{type FitnessProfile} from './components/Onboarding'
 import {clock,languageNames,languages,modeKeys,modes,type Plan} from './exercises'
 import {dateKey,read,stats,type Entry} from './training'
-import './dashboard.css'
+
+const AICoach=lazy(()=>import('./components/AICoach'))
 
 const nav=[
   {name:'Today',icon:House},{name:'Workouts',icon:Dumbbell},
@@ -24,17 +26,11 @@ const nav=[
 ]
 const routes=[...nav.map(x=>x.name),'Settings','Session','Notifications']
 const icons={quiet:Wind,desk:Armchair,strength:Dumbbell,cardio:Footprints}
-const guest:FitnessProfile={name:'',age:'',weight:'',height:'',days:3,level:'Beginner',language:'English',
-  equipment:['No equipment'],duration:'5 minutes',goal:'General Fitness'}
+const guest=defaultProfile
 function currentPage(){
   const hash=location.hash.slice(1).replaceAll('%20',' ')
   if(hash==='My Workouts'||hash==='Library')return 'Workouts'
   return routes.includes(hash)?hash:'Today'
-}
-function defaultPlan(profile:FitnessProfile,last?:Entry):Plan{
-  const strength=['Build Strength','Muscle Gain'].includes(profile.goal)
-  return {mode:strength?'strength':profile.goal==='Weight Loss'?'cardio':'quiet',
-    minutes:Math.min(30,parseInt(profile.duration)||5),gentle:last?.effort==='hard'}
 }
 function Week({log,goal,open}:{log:Entry[];goal:number;open?:()=>void}){
   const {activityData,completed,minutes,percent,streak}=stats(log,goal)
@@ -56,10 +52,7 @@ function Week({log,goal,open}:{log:Entry[];goal:number;open?:()=>void}){
     {open&&<button className="icon-btn" aria-label="View progress" onClick={open}><ArrowRight/></button>}
   </section>
 }
-function App(){
-  return <AccountGate>{member=><Dashboard key={member?.user.id??'guest'} member={member}/>}</AccountGate>
-}
-function Dashboard({member}:{member:Member|null}){
+export default function Dashboard({member}:{member:Member|null}){
   const [profile,setProfile]=useState<FitnessProfile & {coachChats?:SavedChat[]}>(()=>member?(member.initial?.profile??guest):read<FitnessProfile>('fitsaathi_profile',guest))
   const [log,setLog]=useState(()=>member?(member.initial?.log??[]):read<Entry[]>('fitsaathi_sessions',[]))
   const sync=useSync(member,{profile,log})
@@ -68,10 +61,10 @@ function Dashboard({member}:{member:Member|null}){
     if(!member||!sync.canImport||!window.confirm('Copy this browser’s guest data, including measurements, into your account? The guest copy will remain on this device.'))return
     try{
       const data=validateSnapshot({profile:read('fitsaathi_profile',guest),log:read('fitsaathi_sessions',[])})
-      setProfile(data.profile);setLog(data.log);setPlan(defaultPlan(data.profile,data.log[0]))
+      setProfile(data.profile);setLog(data.log);setPlan(preferredPlan(data.profile,data.log[0]))
     }catch{setError('Cannot read this guest profile. Your account is unchanged.')}
   }
-  const [plan,setPlan]=useState<Plan>(()=>reviewPlan(location.hash)??defaultPlan(profile,log[0]))
+  const [plan,setPlan]=useState<Plan>(()=>reviewPlan(location.hash)??preferredPlan(profile,log[0]))
   const [page,setPage]=useState(currentPage)
   const [session,setSession]=useState<Plan|null>(null)
   const [linked,setLinked]=useState(()=>!!read("fitsaathi_autosave",null))
@@ -81,6 +74,9 @@ function Dashboard({member}:{member:Member|null}){
   const [error,setError]=useState('')
   const [saved,setSaved]=useState(false)
   const [day,setDay]=useState(dateKey)
+  const [connecting,setConnecting]=useState(location.protocol!=='file:')
+  const [attempt,setAttempt]=useState(0)
+  const routine=routineFor(profile)
   useEffect(()=>{
     function update(){
       const proposed=reviewPlan(location.hash)
@@ -90,27 +86,38 @@ function Dashboard({member}:{member:Member|null}){
       if(currentPage()!=='Session')setSession(null)
     }
     window.addEventListener('hashchange',update)
+    const onFocus=()=>setDay(dateKey())
+    const tick=setInterval(onFocus,60000)
+    window.addEventListener('focus',onFocus)
+    return ()=>{
+      clearInterval(tick)
+      window.removeEventListener('focus',onFocus)
+      window.removeEventListener('hashchange',update)
+    }
+  },[])
+  useEffect(()=>{
+    if(location.protocol==='file:')return
     const controller=new AbortController()
+    const check=()=>setAttempt(count=>count+1)
+    window.addEventListener('online',check)
     async function status(){
-      setDay(dateKey())
-      if(location.protocol==='file:')return
+      setConnecting(true)
       try{
-        const response=await fetch('/api/status',{cache:'no-store',signal:controller.signal})
+        const response=await fetch('/api/status',{cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(45000)])})
         const json=await response.json()
+        if(controller.signal.aborted)return
         setCloud(json.configured===true)
         setBackups(json.backups===true&&window.isSecureContext&&!!window.crypto.subtle)
       }catch{if(!controller.signal.aborted)setCloud(false)}
+      finally{if(!controller.signal.aborted)setConnecting(false)}
     }
-    void status()
-    const id=setInterval(status,15000)
-    window.addEventListener('focus',status)
+    const timer=setTimeout(status,0)
     return ()=>{
+      clearTimeout(timer)
       controller.abort()
-      clearInterval(id)
-      window.removeEventListener('focus',status)
-      window.removeEventListener('hashchange',update)
+      window.removeEventListener('online',check)
     }
-  },[page])
+  },[attempt])
   function store(key:string,data:unknown){
     if(member)return
     try{localStorage.setItem(key,JSON.stringify(data))}
@@ -145,7 +152,7 @@ function Dashboard({member}:{member:Member|null}){
     setError('')
     setProfile(snapshot.profile)
     setLog(snapshot.log)
-    setPlan(defaultPlan(snapshot.profile,snapshot.log[0]))
+    setPlan(preferredPlan(snapshot.profile,snapshot.log[0]))
     return true
   }
   function save(entry:Entry){
@@ -154,7 +161,7 @@ function Dashboard({member}:{member:Member|null}){
     setLog(next)
     setSession(null)
     setSaved(true)
-    setPlan({...plan,gentle:entry.effort==='hard'})
+    setPlan({...plan,gentle:profile.pace==='gentle'||entry.effort==='hard'})
     go('Progress',true)
   }
   function start(){
@@ -166,21 +173,21 @@ function Dashboard({member}:{member:Member|null}){
   const current=page==='Session'&&!session?'Today':page
   if(profile.name.trim()&&current==='Session'&&session)return <Session plan={session} language={profile.language} cloud={cloud} save={save}
     exit={()=>{setSession(null);go('Today',true)}}/>
-  if(profile.name.trim()&&current==='AI Coach')return <AICoach chats={profile.coachChats??[]} onChats={coachChats=>setProfile(old=>({...old,coachChats}))} plan={plan} apply={p=>{setPlan(p);home()}} profile={profile} onBack={home} cloud={cloud}
-    session={modes[plan.mode].name+', '+plan.minutes+' min, '+(plan.gentle?'30s':'20s')+' rest per minute'}/>
-  if(member&&!profile.name.trim())return <div>
-    <main className="app frame body"><Account member={member} sync={sync} importGuest={hasGuest?importGuest:undefined}/></main>
-    <Onboarding onComplete={p=>{saveProfile(p);setPlan(defaultPlan(p,log[0]));home()}}/>
-  </div>
-  if(current==='Settings')return <main className="app frame body">
-    <button className="secondary" onClick={home}>← Dashboard</button>
-    <h1 style={{fontSize:32,fontWeight:700,margin:'20px 0'}}>My profile</h1>
-    <ProfileEditor profile={profile} save={p=>{saveProfile(p);setPlan(defaultPlan(p,log[0]))}}/>
+  if(profile.name.trim()&&current==='AI Coach')return <Suspense fallback={<main className="frame body">Opening coach…</main>}><AICoach chats={profile.coachChats??[]} onChats={coachChats=>setProfile(old=>({...old,coachChats}))} plan={plan} apply={p=>{setPlan(p);home()}} profile={profile} onBack={home} cloud={cloud}
+    session={sessionSummary(plan)}/></Suspense>
+  const account=<Account member={member} sync={sync} importGuest={hasGuest?importGuest:undefined}/>
+  if(member&&!profile.name.trim())return <Onboarding
+    initial={{...profile,name:String(member.user.user_metadata?.given_name||member.user.user_metadata?.full_name||'').trim().slice(0,32)}}
+    onComplete={p=>{saveProfile(p);setPlan(preferredPlan(p,log[0]));home()}}>
+    {error&&<p role="alert" className="notice">{error}</p>}{account}
+  </Onboarding>
+  if(current==='Settings')return <Onboarding initial={profile} onCancel={home}
+    onComplete={p=>{saveProfile(p);setPlan(preferredPlan(p,log[0]));home()}}>
     <p role="status" className="muted">{sync.state}</p>
     {sync.state==='Offline'&&<button onClick={()=>void sync.queue?.retry()}>Retry save</button>}
     {['Offline','Conflict'].includes(sync.state)&&<button onClick={()=>download('FitSaathi-private.json',new Blob([JSON.stringify({profile,log})],{type:'application/json'}))}>Download unsaved data (private)</button>}
-    <Account member={member} sync={sync} importGuest={hasGuest?importGuest:undefined}/>
-  </main>
+    {account}
+  </Onboarding>
   const name=profile.name.trim().split(' ')[0]
   return <div className="app">
     <header className="top">
@@ -204,10 +211,10 @@ function Dashboard({member}:{member:Member|null}){
         <div><p className="eyebrow">{new Date(day+"T12:00:00").toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'}).toUpperCase()}</p>
           <h1>{current==='Today'?(name?'Ready, '+name+'?':'Make time to move.') :current==='Progress'?'Your progress':current==='Workouts'?'Choose a workout':current}</h1>
         </div>
-        <div className="status" title={cloud?'Server key configured':'Set SARVAM_API_KEY on the server to enable voice'}><i className={cloud?'on':''}/>{cloud?'Sarvam AI':'Local mode'}</div>
+        <div className="status" role="status"><i className={cloud?'on':''}/>{cloud?'Sarvam AI':connecting?'Connecting…':<button onClick={()=>setAttempt(n=>n+1)}>Local mode · Retry AI</button>}</div>
       </div>
       <div className="identity-bar">
-        <button onClick={()=>go('Settings')}>{member?'My account':'Guest · Sign in'}</button>
+        <button className="routine-link" onClick={()=>go('Settings')}><Settings2 size={16}/>{profile.routine?routines[routine].label:'Choose your routine'}</button>
         {member&&<button disabled={sync.state==='Saving…'} onClick={async()=>{if(sync.queue?.dirty()&&!window.confirm('Unsaved changes will be lost. Sign out anyway?'))return;const {error}=await supabase.auth.signOut({scope:'local'});if(error)setError(error.message)}}>Sign out</button>}
         {member&&<span role="status">{sync.state==='Offline'?'Unsaved · Check connection':sync.state==='Conflict'?'Another device saved changes. Reload to use them.':sync.state}</span>}
         {member&&['Offline','Conflict'].includes(sync.state)&&<button onClick={()=>download('FitSaathi-private.json',new Blob([JSON.stringify({profile,log})],{type:'application/json'}))}>Download unsaved data (private)</button>}
@@ -215,24 +222,24 @@ function Dashboard({member}:{member:Member|null}){
       </div>
       {current==='Today'&&<>
         <WorkoutPlan profile={profile} plan={plan} update={setPlan} start={start} cloud={cloud} lastHard={log[0]?.effort==='hard'}/>
-        <BetweenClasses plan={plan} apply={setPlan} cloud={cloud} language={profile.language}/>
+        <BetweenClasses routine={routine} plan={plan} apply={setPlan} cloud={cloud} language={profile.language}/>
         <Week log={log} goal={profile.days} open={()=>go('Progress')}/>
         <div className="row shortcuts">
           <button onClick={()=>go('Settings')}><Settings2/>{profile.name?'Edit preferences':'Personalise your profile'}</button>
           <button onClick={()=>go('AI Coach')}><MessageCircle/>Ask your coach <ArrowRight/></button>
         </div>
       </>}
-      {current==='Workouts'&&<div className="catalog">{modeKeys.map((key,i)=>{
+      {current==='Workouts'&&<div className="catalog">{modeKeys.map(key=>{
         const Icon=icons[key]
-        const minutes=[5,3,10,8][i]
+        const suggested=preferredPlan(profile,log[0])
+        const minutes=suggested.minutes
         return <section key={key} className={'paper '+key}><Icon size={34}/><h2>{modes[key].name}</h2>
           <p>{modes[key].note} · {minutes} min</p>
-          <p className="muted">{['Keep the room quiet while your roommate sleeps.','Take a seated break between study sessions.','Use a wall for a short strength circuit.','Move in place between classes.'][i]}</p>
-          <button className="primary" onClick={()=>{setPlan({mode:key,minutes,gentle:key==='desk'||log[0]?.effort==='hard'});home()}}>Use this plan <ArrowRight size={16}/></button>
+          <p className="muted">{{quiet:'Move quietly in a small space without jumping.',desk:'Stay seated for ankle pumps, wrist circles and gentle marches.',strength:'Use a wall for a short bodyweight circuit.',cardio:'Try marching, side taps and shadow punches.'}[key]}</p>
+          <button className="primary" onClick={()=>{setPlan({mode:key,minutes,gentle:suggested.gentle});home()}}>Use this plan <ArrowRight size={16}/></button>
         </section>
       })}</div>}
       {current==='Progress'&&<>
-        <Account member={member} sync={sync} importGuest={hasGuest?importGuest:undefined}/>
         {saved&&<div className="notice" role="status">{member?'Workout recorded.':error?'Session recorded in this tab.':'Workout saved.'} {log[0]?.effort==='hard'?'Your next session has more rest.':''}</div>}
         <Week log={log} goal={profile.days}/>
 
@@ -250,33 +257,7 @@ function Dashboard({member}:{member:Member|null}){
         <p>{today?'Today counts toward your weekly goal.':modes[plan.mode].name+' · '+plan.minutes+' minutes'}</p>
         <button className="primary" onClick={()=>go(today?'Progress':'Today')}>{today?'Check progress':'Review session'}<ArrowRight size={16}/></button>
       </section>}
-      <footer>{cloud?'Voice and text requests go to Sarvam. Backups are optional.':'Workouts run locally. Connect Sarvam for voice, translation and AI coaching.'}</footer>
+      <footer>{cloud?'Voice and text requests go to Sarvam.':'Workouts run locally. Voice and AI coaching need a connection.'} <a href="/privacy/">Privacy</a></footer>
     </main>
   </div>
 }
-function ProfileEditor({profile,save}:{profile:FitnessProfile;save:(p:FitnessProfile)=>void}){
-  const fields:{key:Exclude<keyof FitnessProfile,'equipment'>;label:string;options?:string[];min?:number;max?:number}[]=[
-    {key:'name',label:'Name'},{key:'age',label:'Age',min:13,max:100},{key:'height',label:'Height (cm)',min:50,max:250},{key:'weight',label:'Weight (kg)',min:20,max:350},
-    {key:'goal',label:'Fitness goal',options:['General Fitness','Weight Loss','Muscle Gain','Build Strength']},
-    {key:'level',label:'Experience',options:['Beginner','Intermediate','Advanced']},
-    {key:'days',label:'Workout days per week',options:['1','2','3','4','5','6','7']},
-    {key:'duration',label:'Workout duration',options:['3 minutes','5 minutes','10 minutes','15 minutes','20 minutes','30 minutes']},
-    {key:'language',label:'Preferred language',options:languageNames}
-  ]
-  const [editing,setEditing]=useState<keyof FitnessProfile|null>(null)
-  const [value,setValue]=useState('')
-  const [equipment,setEquipment]=useState<string[]>([])
-  return <section className="paper backup">
-    {fields.map(f=><div className="history" key={f.key}>
-      <div className="row"><div><strong>{f.label}</strong><p className="muted">{profile[f.key]||'Not provided'}</p></div><button className="secondary" onClick={()=>{setEditing(f.key);setValue(String(profile[f.key]))}}>Edit</button></div>
-      {editing===f.key&&<form onSubmit={e=>{e.preventDefault();if(f.key==='name'&&!value.trim())return;save({...profile,[f.key]:f.key==='days'?Number(value):value.trim()});setEditing(null)}}>
-        {f.options?<select aria-label={f.label} className="secondary" value={value} onChange={e=>setValue(e.target.value)}>{f.options.map(o=><option key={o}>{o}</option>)}</select>:<input aria-label={f.label} type={f.min?'number':'text'} min={f.min} max={f.max} step={f.key==='weight'?'0.1':1} maxLength={f.key==='name'?32:undefined} required={f.key==='name'} value={value} onChange={e=>setValue(e.target.value)}/>}
-        <div className="samples"><button className="primary" type="submit">Save</button><button type="button" onClick={()=>setEditing(null)}>Cancel</button></div>
-      </form>}
-    </div>)}
-    <div className="history"><div className="row"><div><strong>Equipment</strong><p className="muted">{profile.equipment.join(', ')}</p></div><button className="secondary" onClick={()=>{setEquipment([...profile.equipment]);setEditing('equipment')}}>Edit</button></div>
-    {editing==='equipment'&&<><div className="choices">{['No equipment','Dumbbells','Resistance bands','Gym access'].map(item=><button key={item} aria-pressed={equipment.includes(item)} onClick={()=>setEquipment(old=>{const next=item==='No equipment'?[item]:old.includes(item)?old.filter(x=>x!==item):[...old.filter(x=>x!=='No equipment'),item];return next.length?next:['No equipment']})}>{item}</button>)}</div><div className="samples"><button className="primary" onClick={()=>{save({...profile,equipment});setEditing(null)}}>Save</button><button onClick={()=>setEditing(null)}>Cancel</button></div></>}
-    </div>
-  </section>
-}
-export default App

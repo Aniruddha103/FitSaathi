@@ -3,7 +3,7 @@ import { ArrowRight, AudioLines, Check, Clock3, Feather, LoaderCircle, Play, Spa
 import {ask} from '../api'
 import { Dictate } from './Voice'
 import {caution, cue, localRequest, modeKeys, modes, movesFor, type Plan} from '../exercises'
-import type {FitnessProfile} from './Onboarding'
+import {examplesFor,routineFor,routines,type FitnessProfile} from '../preferences'
 
 interface Props {
   plan:Plan
@@ -32,7 +32,8 @@ export default function WorkoutPlan({plan,update,start,profile,cloud,lastHard}:P
     if(!text||busy)return
     setBusy(true)
     setNote('')
-    const local=localRequest(text,plan)
+    const preset=examples.find(item=>item.text===text)
+    const local=localRequest(preset?.local??text,plan)
     try{
       if(caution(text)){setHold(true);return}
       if(cloud){
@@ -47,56 +48,56 @@ export default function WorkoutPlan({plan,update,start,profile,cloud,lastHard}:P
       setHold(false)
       setDetails(true)
     }catch{
-      if(local.matched)update(local.plan)
+      if(local.matched){update(local.plan);setDetails(true);setHold(false)}
       setNote(local.matched?'Sarvam unavailable. Using a local match. Please review it.':'Sarvam unavailable. Adjust the options manually.')
     }finally{setBusy(false)}
   }
-  const examples=[
-    ['Hostel','फक्त पाच मिनिटे आहेत. आवाज नको, उड्या नकोत.'],
-    ['Study break','कुर्सी पर बैठकर तीन मिनट हल्का व्यायाम करना है।'],
-    ['Low energy','I’m tired. Give me an easy 8 minute standing cardio session.'],
-  ]
+  const routine=routines[routineFor(profile)]
+  const examples=examplesFor(profile)
   return <>
     <div className="split">
       <section className="paper plan">
         <div className="eyebrow"><AudioLines size={17}/> DAILY CHECK-IN</div>
         <h2>What fits your day?</h2>
-        <p className="muted">{cloud?'Speak or type in your language. Review the transcript before applying.':'Type a request in English, Hindi or Marathi, or choose below.'}</p>
+        <p className="muted">{cloud?'Speak or type in '+language+'. Review your request before applying.':'Type a request in English, Hindi or Marathi, or choose below.'}</p>
         <form onSubmit={e=>{e.preventDefault();void interpret(input)}} className="ask">
           <textarea maxLength={500} aria-label="Workout request" rows={2} value={input} disabled={busy} onChange={e=>setInput(e.target.value)}
-            placeholder="Just 5 minutes. My roommate’s asleep…"/>
+            placeholder={language==='English'?routine.example:examples[plan.mode==='desk'?1:0].text}/>
           <div className="ask-actions">
             {cloud&&<Dictate onText={setInput} disabled={busy}/>}
             <button type="submit" className="icon-btn bright" disabled={busy||!input.trim()} aria-label="Adapt my plan">{busy?<LoaderCircle className="animate-spin"/>:<ArrowRight size={19}/>}</button>
           </div>
         </form>
-        <div className="samples">{examples.map(([label,text])=><button key={label} title={text} disabled={busy} onClick={()=>{setInput(text);void interpret(text)}}>{label}</button>)}</div>
+        <div className="samples">{examples.map(({label,text})=><button key={label} title={text} disabled={busy} onClick={()=>{setInput(text);void interpret(text)}}>{label}</button>)}</div>
         {hold?<p role="alert" className="notice">Pause your workout. If you feel unwell or have pain, seek appropriate medical guidance before exercising.</p>
-          :note?<p role="status" className="notice">{note}</p>:lastHard&&plan.gentle?<p className="notice">Last time felt hard, so we added 10 seconds of rest each minute.</p>:null}
+          :note?<p role="status" className="notice">{note}</p>:lastHard&&profile.pace!=='gentle'&&plan.gentle?<p className="notice">Last time felt hard, so we added 10 seconds of rest each minute.</p>:null}
         <fieldset disabled={busy} className="controls">
           <div className="row"><strong>Time available</strong><output>{plan.minutes} min</output></div>
           <input type="range" min="1" max="30" aria-label="Minutes" value={plan.minutes} onChange={e=>change({minutes:+e.target.value})}
             style={{background:'linear-gradient(90deg, var(--lime) '+(plan.minutes-1)/29*100+'%, #343c38 0)'}}/>
-          <div className="ticks">{[1,5,10,15,20,30].map(n=><button onClick={()=>change({minutes:n})} key={n} aria-label={n+' minutes'}>{n}m</button>)}</div>
+          <div className="ticks">{[1,5,10,15,20,30].map(n=><button aria-pressed={plan.minutes===n} onClick={()=>change({minutes:n})} key={n} aria-label={n+' minutes'}>{n}m</button>)}</div>
           <div className="row"><strong>Workout style</strong><button className="toggle" aria-pressed={plan.gentle} onClick={()=>change({gentle:!plan.gentle})}><Feather size={14}/> Gentle <i/></button></div>
           <div className="choices">{modeKeys.map(key=><button key={key} aria-pressed={key===plan.mode} onClick={()=>change({mode:key})}>
             {key===plan.mode&&<Check size={14}/>}{modes[key].name}
           </button>)}</div>
         </fieldset>
+        <button className="primary mobile-start" disabled={busy||hold} onClick={start}>
+          <Play fill="currentColor" size={15}/>Start {modes[plan.mode].name} · {plan.minutes} min
+        </button>
       </section>
       <section className={'poster '+plan.mode}>
         <div className="eyebrow"><Sparkles size={17}/> YOUR SESSION</div>
         <h2>{modes[plan.mode].name}</h2>
         <p>{modes[plan.mode].note}</p>
         <div className="duration"><b>{String(plan.minutes).padStart(2,'0')}</b> min</div>
-        <p className="timing">{work}s move · {60-work}s rest</p>
+        <p className="timing" aria-live="polite">{work}s move · {60-work}s rest</p>
         <div className="poster-actions">
           <button className="start" disabled={busy||hold} onClick={start}><Play fill="currentColor" size={16}/>Start workout</button>
-          <button className="preview" onClick={()=>setDetails(!details)} aria-expanded={details}>{details?'Hide moves':'View plan'}</button>
+          <button className="preview" onClick={()=>{setDetails(!details);if(!details)requestAnimationFrame(()=>document.getElementById("timeline")?.scrollIntoView({block:"nearest"}))}} aria-expanded={details}>{details?'Hide moves':'View plan'}</button>
         </div>
       </section>
     </div>
-    {details&&<section className="paper schedule">
+    {details&&<section id="timeline" className="paper schedule">
       <div className="row"><h2>Session timeline</h2><span className="muted"><Clock3 size={15}/> {plan.minutes} min</span></div>
       <div className="move-list">{moves.map((move,i)=>{
         const c=cue(move,language)

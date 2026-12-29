@@ -75,13 +75,13 @@ export function caution(text:string) {
 }
 export function localRequest(input:string, defaults:Plan) {
   const text=input.trim().toLowerCase().replace(/[०-९]/g,n=>String(n.charCodeAt(0)-2406))
-  const words:Record<string,number>={one:1,two:2,three:3,five:5,ten:10,fifteen:15,twenty:20,thirty:30,एक:1,दोन:2,दो:2,तीन:3,पाच:5,पाँच:5,पांच:5,दहा:10,दस:10,पंधरा:15,पंद्रह:15,वीस:20,बीस:20,तीस:30,pach:5,paanch:5}
-  const unit=text.match(/([\p{L}\p{M}\d]+)\s*[- ]?(?:min|मिन|मि\.)/u)?.[1]
+  const words:Record<string,number>={one:1,two:2,three:3,five:5,eight:8,ten:10,fifteen:15,twenty:20,thirty:30,एक:1,दोन:2,दो:2,तीन:3,आठ:8,पाच:5,पाँच:5,पांच:5,दहा:10,दस:10,पंधरा:15,पंद्रह:15,वीस:20,बीस:20,तीस:30,pach:5,paanch:5}
+  const unit=text.match(/([\p{L}\p{M}\d]+)\s*[- ]?(?:(?:quiet|seated|gentle)\s+)?(?:min|मिन|मि\.)/u)?.[1]
   const n=unit ? Number(unit)||words[unit] : undefined
   const mode=/chair|seated|desk|खुर्ची|कुर्सी|बसून|बैठ/.test(text)?'desk'
     :/quiet|silent|hostel|jump|no noise|शांत|उड्या|उडी|आवाज|शोर|कूद/.test(text)?'quiet'
     :/strength|muscle|wall|ताकद|शक्ति/.test(text)?'strength'
-    :/cardio|energ|active|कार्डिओ/.test(text)?'cardio':undefined
+    :/cardio|energ|active|कार्डिओ|कार्डियो/.test(text)?'cardio':undefined
   const easy=/easy|gentle|tired|slow|low energy|थक|दमलो|हलका|हल्का|हळू|आराम/.test(text)
   return {
     matched:Boolean(n||mode||easy),

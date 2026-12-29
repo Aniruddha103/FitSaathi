@@ -6,10 +6,10 @@ const minutes=(s:string)=>Number(s.slice(0,2))*60+Number(s.slice(3))
 export const sample='09:00-10:00\n10:12-11:15\n11:24-13:00\n13:15-14:00'
 export type Slot={start:number;end:number;free:number}
 
-export function gaps(text:string,goal:number){
+export function gaps(text:string,goal:number,buffer=2){
   const slots:Slot[]=[]
   const rows=text.trim().replace(/[०-९]/g,n=>String(n.charCodeAt(0)-2406)).split(/[\n,;]+/).filter(s=>s.trim())
-  if(rows.length<2||rows.length>16)return {slots,error:'Enter 2 to 16 classes from the same day.'}
+  if(rows.length<2||rows.length>16)return {slots,error:'Enter 2 to 16 busy periods from the same day.'}
   const busy=[]
   for(const row of rows){
     const match=row.trim().match(/^([01]\d:[0-5]\d|2[0-3]:[0-5]\d)\s*[-–—]\s*([01]\d:[0-5]\d|2[0-3]:[0-5]\d)$/)
@@ -19,11 +19,11 @@ export function gaps(text:string,goal:number){
   busy.sort((a,b)=>a[0]-b[0])
   let until=busy[0][1]
   for(const [next,end] of busy.slice(1)){
-    const free=next-until-4
-    if(free>0)slots.push({start:until+2,end:until+2+Math.min(free,goal),free})
+    const free=next-until-2*buffer
+    if(free>0)slots.push({start:until+buffer,end:until+buffer+Math.min(free,goal),free})
     until=Math.max(until,end)
   }
-  return {slots,error:slots.length?'':'No five-minute gaps. Keep your travel time and try a different day.'}
+  return {slots,error:slots.length?'':'No room for a full minute. Adjust the buffer or try another day.'}
 }
 
 export function reviewPlan(hash:string){

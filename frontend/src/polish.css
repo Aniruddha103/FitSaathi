@@ -1,0 +1,206 @@
+/* Welcome and live examples */
+.welcome {width:min(1170px,90%);min-height:100svh;margin:auto;display:flex;flex-direction:column}
+.welcome header,.welcome .brand,.welcome-copy small,.google-btn,.demo-choices,.demo-cue,.welcome-foot {display:flex;align-items:center}
+.welcome header {padding:30px 0;justify-content:space-between}
+.welcome .brand {font-size:26px;font-weight:830;letter-spacing:-1.3px}
+.welcome a,footer a {color:var(--muted);font-size:14px;text-underline-offset:4px;text-decoration:underline}
+.welcome a:hover,footer a:hover {color:var(--lime)}
+.welcome-grid {flex:1;display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:6%;padding:24px 0 38px}
+.welcome-copy .eyebrow {text-transform:uppercase;letter-spacing:1.6px}
+.welcome-copy h1 {font-size:clamp(65px,7.6vw,106px);letter-spacing:-.075em;line-height:.97;font-weight:810;margin:23px 0}
+.welcome-copy em {color:var(--lime);font-style:normal}
+.welcome-copy h1+p {font-size:clamp(17px,1.5vw,20px);line-height:1.55;color:#c3ccc7;max-width:425px}
+.google-btn {margin:34px 0 14px;gap:13px;border-radius:17px;background:#fff;color:#121715;padding:18px 22px;font-weight:660;width:min(100%,365px)}
+.google-btn svg:last-child {margin-left:auto}
+.google-btn:hover {transform:translateY(-2px);background:#f2fce8}
+.welcome-copy small {font-size:13px;color:var(--muted);gap:7px}
+.welcome-copy small svg {flex:none}
+.welcome-copy .notice {margin:0 0 14px}
+.welcome-foot {border-top:1px solid var(--line);padding:22px 0 28px;gap:34px;font-size:14px;color:var(--muted)}
+.welcome-foot span:before {content:'';display:inline-block;height:6px;width:6px;border-radius:50%;background:var(--lime);margin:0 10px 2px 0}
+.demo {isolation:isolate;position:relative;background:var(--tint);color:var(--ink);border-radius:36px;overflow:hidden;padding:clamp(24px,3vw,40px);transition:background .3s}
+.demo:before {content:'';position:absolute;inset:0;background:url('./stride.svg') no-repeat right -48px bottom 20%;background-size:auto 68%;z-index:-1;mask-image:linear-gradient(90deg,transparent 35%,black 72%)}
+.demo-choices {gap:6px}
+.demo-choices button {color:var(--ink);border:1px solid #111c1460;padding:7px 18px;font-size:14px;font-weight:680;border-radius:30px;min-height:40px}
+.demo-choices button[aria-pressed=true],.demo-choices button:hover {background:var(--ink);color:white}
+.demo button:focus-visible,.poster button:focus-visible {outline-color:var(--ink)}
+.demo-content {animation:enter-fit .28s ease-out}
+.demo-quote {font-size:clamp(19px,1.8vw,25px);line-height:1.45;min-height:3.2em;max-width:90%;font-weight:650;margin-top:24px;text-wrap:balance}
+.demo-clock {margin:24px 0 8px;font-size:24px;font-weight:700;letter-spacing:-1px;line-height:1}
+.demo-clock b {font-weight:800;font-size:clamp(84px,9vw,132px);letter-spacing:-.09em;margin-right:7px}
+.demo h2 {font-size:clamp(26px,2.5vw,36px);font-weight:760;letter-spacing:-.05em;line-height:1.12}
+.demo-meta {font-size:14px;font-weight:550;margin:5px 0 32px}
+.demo-cue {background:#111814;color:#f4f7f2;gap:16px;padding:18px;border-radius:18px;min-height:102px}
+.demo-cue svg {color:var(--tint);flex:none}
+.demo-cue strong {font-size:13px;color:var(--tint)}
+.demo-cue p {margin-top:4px;font-size:15px;line-height:1.5}
+@keyframes enter-fit {from{opacity:.3;transform:translateY(5px)}to{opacity:1;transform:none}}
+
+/* Account and preference controls */
+.preferences {max-width:810px;padding:28px 0 64px}
+.preferences header strong {font-size:25px;letter-spacing:-1px}
+.preferences header strong span,.preferences h2 svg,.preferences .back-home {color:var(--lime)}
+.preferences h1 {font-size:clamp(30px,4vw,46px);font-weight:750;letter-spacing:-.05em;line-height:1.1;margin:28px 0 10px}
+.preferences .paper {margin-top:20px}
+.preferences .paper h2 {font-size:22px;display:flex;align-items:center;gap:10px;margin:0 0 18px;letter-spacing:-.6px}
+.preferences label,.preferences legend,.measurements summary {font-weight:600;font-size:14px}
+.pref-fields,.routines {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.pref-fields input,.pref-fields select,.breaks select {width:100%;display:block;padding:13px;border-radius:12px;border:1px solid #39413d;background:var(--ink);color:#f5f8f4;margin-top:7px;font-size:16px;font-weight:450;min-width:0}
+.breaks select {width:auto;margin:0 0 10px;font-size:14px;padding:9px}
+.pref-group {min-width:0}
+.pref-group+.pref-fields,.pref-group:not(:first-child),.measurements,.measurements .pref-fields {margin-top:20px}
+.pref-group legend {margin-bottom:10px}
+.pref-group p,.measurements p {margin-top:10px;font-size:13px}
+.routines,.measurements-grid {grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.preferences .routines button,.pref-options button {border:1px solid #37413d;padding:13px 12px;border-radius:13px;font-size:14px;color:#dae2df}
+.preferences .routines button {justify-content:flex-start;min-height:56px;text-align:left}
+.routines button svg {flex:none}
+.routines button svg:nth-child(2) {margin-left:auto}
+.pref-options {display:flex;flex-wrap:wrap;gap:8px}
+.pref-options button {flex:auto;min-width:38px}
+.pref-group button:hover {background:#28312d}
+.pref-group button[aria-pressed=true] {color:var(--lime);border-color:#b3dc73;background:#c4f76c0d}
+.measurements {border-top:1px solid var(--line);padding-top:18px}
+.measurements summary {cursor:pointer}
+.measurements span {margin-left:8px;font-weight:400;color:var(--muted);font-size:13px}
+.pref-actions {display:flex;align-items:center;justify-content:flex-end;gap:12px;position:sticky;bottom:0;padding:16px 0 calc(16px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--ink) 18%);z-index:2}
+.pref-actions .secondary {margin-right:auto}
+.pref-preview {margin-top:22px;padding:18px 20px;background:#202c21;border-radius:15px}
+.pref-preview strong {font-size:13px;color:var(--lime)}
+.pref-preview p {margin-top:4px}
+.pref-preview small {color:#bdc8bf}
+.preferences .identity {display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap;margin:14px 0 0}
+.identity .secondary {flex:none;padding:10px 16px}
+.identity p {margin:5px 0}
+.identity>div {min-width:0;flex:1 1 230px}
+
+/* Daily plan */
+.app button.mobile-start {display:none}
+.schedule {scroll-margin-bottom:100px}
+@media(max-width:900px){
+  .app button.mobile-start {display:flex;width:100%;margin-top:15px;font-size:14px}
+  .app .body {padding-bottom:env(safe-area-inset-bottom)}
+}
+@media(max-width:550px){
+  .app .ticks button {min-width:30px;min-height:39px}
+  .app .controls input {margin-top:20px}
+  .app .toggle {min-height:42px}
+  .preferences .pref-actions {padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+}
+.identity-bar button {font-size:13px;color:var(--muted)}
+.identity-bar .routine-link {color:var(--lime);border-color:#4a5d41}
+.identity-bar button:hover {background:#1d2823;color:#ecffe0}
+.identity-bar span {font-size:12px}
+.ticks [aria-pressed=true] {color:var(--lime);font-weight:750}
+.status button {text-decoration:underline;text-underline-offset:3px}
+.poster,.catalog section {transition:background-color .24s}
+.poster h2,.poster .timing,.poster>p {width:fit-content;max-width:100%}
+.poster h2 {text-wrap:balance}
+.plan .samples button,.conversation .samples button {min-height:36px}
+.breaks>summary svg {flex:none}
+.breaks>summary small {margin-top:4px}
+.breaks>summary:hover {color:var(--lime)}
+.catalog section {display:flex;flex-direction:column;align-items:flex-start}
+.catalog section p {margin:3px 0 10px}
+.catalog .primary {margin-top:auto}
+.app .history button {margin-top:16px}
+.coach-context {color:var(--lime);font-size:13px;margin:8px 0}
+.conversation>.backup {max-height:35dvh;overflow:auto;margin:0 0 12px;padding:18px}
+.conversation>.backup .row {border-top:1px solid var(--line);margin-top:8px}
+.conversation>.backup .row button:first-child {margin-right:auto;text-align:left;overflow-wrap:anywhere}
+.conversation>.backup .row button:not(:first-child) {flex:none;color:var(--muted)}
+.conversation .chat {min-height:120px}
+.conversation header button:not(.icon-btn) {font-size:14px;padding:8px 12px;border-radius:10px;background:#202a25;white-space:nowrap}
+.conversation .samples button {font-size:13px}
+@media(max-width:900px) {
+  .welcome {width:min(90%,610px)}
+  .welcome-grid {grid-template-columns:1fr;gap:32px;padding:15px 0 28px}
+  .welcome-copy h1 {font-size:clamp(54px,12vw,82px)}
+  .welcome header {padding:22px 0}
+  .welcome-copy h1+p {max-width:480px}
+  .demo {padding:30px}
+  .demo:before {background-position:right -10px bottom 18%}
+  .welcome-foot {font-size:13px;column-gap:15px;row-gap:8px;flex-wrap:wrap}
+  .split .poster {order:-1;min-height:280px}
+  .split .poster .duration {margin:16px 0 5px}
+  .split .poster:before {background-size:auto 90%}
+  .split .poster h2 {margin-top:10px}
+  .split .poster-actions {margin-top:18px}
+  .intro {margin-bottom:15px}
+  .identity-bar {margin-bottom:14px}
+  .preferences .routines {grid-template-columns:1fr 1fr}
+  .preferences {padding-bottom:32px}
+  .pref-options button {padding-inline:10px}
+}
+@media(max-width:550px) {
+  .welcome header {padding:19px 0}
+  .welcome .brand {font-size:22px}
+  .welcome-copy h1 {margin:14px 0 17px}
+  .welcome-copy h1+p {font-size:16px;line-height:1.5}
+  .google-btn {width:100%;margin:22px 0 10px;padding:15px 18px}
+  .welcome-copy small {font-size:12px}
+  .demo {padding:20px;border-radius:24px}
+  .demo-choices button {padding:7px 13px;flex:1;font-size:13px}
+  .demo-quote {font-size:18px;margin-top:17px;max-width:100%}
+  .demo:before {background-position:right -40px bottom 35%;background-size:auto 58%}
+  .demo-clock {font-size:19px;margin-top:13px}
+  .demo-clock b {font-size:76px}
+  .demo-meta {font-size:12px;margin-bottom:20px}
+  .demo-cue {gap:10px;padding:14px;min-height:94px}
+  .demo-cue p {font-size:14px}
+  .pref-fields {grid-template-columns:1fr}
+  .preferences .routines {gap:7px}
+  .preferences .routines button {padding:10px;font-size:13px;gap:6px}
+  .routines button svg:nth-child(2) {display:none}
+  .preferences .pref-options {gap:5px}
+  .pref-options button {font-size:13px;padding:11px 7px;min-width:30px}
+  .pref-actions button {font-size:14px;padding:14px}
+  .preferences .paper h2 {font-size:20px}
+  .preferences .measurements-grid {grid-template-columns:1fr 1fr}
+  .measurements-grid label:first-child {grid-column:1/-1}
+  .conversation header {gap:7px}
+  .conversation header h1 {font-size:16px;line-height:1.2}
+  .conversation header p {font-size:12px}
+  .conversation header button:not(.icon-btn) {padding:8px;font-size:12px}
+  .conversation .samples button {font-size:12px;min-width:40%;border-radius:14px}
+  .conversation .samples button:first-child {flex-basis:100%}
+  .shortcuts {flex-wrap:wrap}
+  .identity-bar {gap:7px}
+  .identity-bar button {padding:8px 11px}
+  .studio .timer .row {flex-wrap:wrap}
+  .split .poster:before {background-size:auto 78%;background-position:right -45px bottom 25px}
+  .split .poster {min-height:260px}
+  .split .poster .duration b {font-size:64px}
+  .app .poster h2 {font-size:30px}
+  .poster-actions button {flex:auto}
+  .poster-actions button.start {flex:auto}
+  .app .plan .samples button {font-size:12px}
+  .status {white-space:normal;text-align:right}
+  .status i {flex:none}
+  .history .row {overflow-wrap:anywhere}
+}
+@media(max-width:375px) {
+  .welcome-copy h1 {font-size:48px}
+  .demo-choices button {padding:5px 9px}
+  .demo:before,.split .poster:before {opacity:.55}
+  .top .account {gap:4px}
+  .top .brand {font-size:18px}
+  .top .language select {max-width:63px}
+  .top .icon-btn,.top .profile {width:31px;height:31px}
+  .top .brand span:first-child {width:26px;height:26px}
+  .app .poster-actions button {font-size:13px}
+  .app .poster h2 {font-size:27px}
+  .app .pref-options button {font-size:12px;min-width:28px}
+  .intro h1 {font-size:24px}
+  .metrics span {font-size:11px}
+  .app .identity-bar {gap:6px}
+  .app .identity-bar button {font-size:12px;padding:7px}
+}
+@media(max-height:660px) and (max-width:650px) {
+  .conversation .fine {font-size:11px}
+  .conversation header {margin-bottom:8px}
+  .conversation .chat h2 {font-size:18px}
+  .conversation .samples button {font-size:11px;min-height:30px}
+  .conversation .samples {max-height:75px;overflow:auto}
+  .conversation .ask {margin-top:8px;padding:8px}
+}

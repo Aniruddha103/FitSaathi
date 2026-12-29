@@ -1,335 +1,151 @@
-import {languageNames} from "../exercises"
-
-import { useState } from 'react'
+import {useState,type ReactNode} from 'react'
 import {
-  ArrowLeft, ArrowRight, Dumbbell, HeartPulse,
-  Activity, Trophy, Check
+  ArrowLeft,ArrowRight,BriefcaseBusiness,CalendarDays,Check,Clock3,Coffee,
+  GraduationCap,House,Settings2,Sun,UserRound,
 } from 'lucide-react'
+import {languageNames,languages,modeKeys,modes} from '../exercises'
+import {
+  defaultProfile,preferredPlan,routineFor,routineKeys,routines,sessionSummary,
+  type FitnessProfile,type Routine,
+} from '../preferences'
 
-export interface FitnessProfile {
-  name: string
-  age: string
-  height: string
-  weight: string
-  goal: string
-  level: string
-  equipment: string[]
-  days: number
-  duration: string
-  language: string
+export type {FitnessProfile} from '../preferences'
+
+const icons={flexible:CalendarDays,home:House,work:BriefcaseBusiness,student:GraduationCap,shift:Clock3,retired:Sun}
+const goals=['General Fitness','Build Strength','Muscle Gain','Weight Loss']
+const equipmentOptions=['No equipment','Dumbbells','Resistance bands','Gym access']
+const durations=['3 minutes','5 minutes','10 minutes','15 minutes','20 minutes','30 minutes']
+const levels=['Beginner','Intermediate','Advanced']
+
+function Choices({title,options,value,onChange}:{title:string;options:string[];value:string;onChange:(v:string)=>void}){
+  return <fieldset className="pref-group">
+    <legend>{title}</legend>
+    <div className="pref-options">{options.map(o=>
+      <button type="button" key={o} aria-pressed={value===o} onClick={()=>onChange(o)}>{o}</button>)}</div>
+  </fieldset>
+}
+
+function RoutinePicker({value,onChange}:{value:Routine;onChange:(v:Routine)=>void}){
+  return <fieldset className="pref-group">
+    <legend>What does a typical day look like?</legend>
+    <div className="routines">
+      {routineKeys.map(key=>{
+        const Icon=icons[key]
+        return <button type="button" key={key} aria-pressed={value===key} onClick={()=>onChange(key)}>
+          <Icon size={18}/>{routines[key].label}{value===key&&<Check size={16}/>}
+        </button>
+      })}
+    </div>
+    <p className="muted" aria-live="polite">{routines[value].hint}</p>
+  </fieldset>
 }
 
 interface Props {
-  initial?: FitnessProfile
-  onComplete: (profile: FitnessProfile) => void
+  initial?:FitnessProfile
+  onComplete:(profile:FitnessProfile)=>void
+  onCancel?:()=>void
+  children?:ReactNode
 }
-
-const goals = [
-  { name: 'Muscle Gain', icon: Dumbbell, description: 'Build muscle and size' },
-  { name: 'Weight Loss', icon: HeartPulse, description: 'Improve body composition' },
-  { name: 'General Fitness', icon: Activity, description: 'Stay healthy and active' },
-  { name: 'Build Strength', icon: Trophy, description: 'Become stronger' },
-]
-
-const equipmentOptions = ['No equipment', 'Dumbbells', 'Resistance bands', 'Gym access']
-
-const initialProfile: FitnessProfile = {
-  name: '',
-  age: '',
-  height: '',
-  weight: '',
-  goal: '',
-  level: 'Beginner',
-  equipment: ['No equipment'],
-  days: 3,
-  duration: '30 minutes',
-  language: 'English',
-}
-
-export default function Onboarding({ onComplete, initial }: Props) {
-  const [step, setStep] = useState(1)
-  const [profile, setProfile] = useState<FitnessProfile>(initial ?? initialProfile)
-
-  const update = (key: keyof FitnessProfile, value: string | number) => {
-    setProfile(prev => ({ ...prev, [key]: value }))
+export default function Onboarding({initial,onComplete,onCancel,children}:Props){
+  const editing=!!onCancel
+  const [step,setStep]=useState(1)
+  const [draft,setDraft]=useState<FitnessProfile>(()=>({...defaultProfile,...initial,routine:routineFor(initial??defaultProfile)}))
+  function change(update:Partial<FitnessProfile>){
+    setDraft(p=>({...p,...update}))
   }
-
-  const toggleEquipment = (item: string) => {
-    setProfile(prev => {
-      const selected = item === "No equipment" ? [item] : prev.equipment.includes(item)
-        ? prev.equipment.filter(x => x !== item)
-        : [...prev.equipment.filter(x => x !== 'No equipment'), item]
-
-      return {
-        ...prev,
-        equipment: selected.length ? selected : ['No equipment']
-      }
-    })
+  function toggle(item:string){
+    const next=item==='No equipment'?[item]:draft.equipment.includes(item)?
+      draft.equipment.filter(x=>x!==item):[...draft.equipment.filter(x=>x!=='No equipment'),item]
+    change({equipment:next.length?next:['No equipment']})
   }
-
-  const next = () => setStep(s => Math.min(s + 1, 4))
-  const back = () => setStep(s => Math.max(s - 1, 1))
-
-  const inputClass =
-    'mt-2 w-full rounded-xl border border-white/10 bg-[#19231B] px-4 py-3 text-sm text-white outline-none focus:border-[#C5F36B]'
-
-  const optionClass = (selected: boolean) =>
-    `rounded-xl border p-4 text-left transition ${
-      selected
-        ? 'border-[#C5F36B] bg-[#C5F36B]/10'
-        : 'border-white/10 bg-[#111713] hover:border-white/30'
-    }`
-
-  return (
-    <div className="min-h-screen bg-[#090d0b] px-4 py-8 text-white sm:px-8">
-
-      <div className="mx-auto max-w-3xl">
-
-        <header className="mb-12 flex items-center justify-between">
-          <h1 className="text-2xl font-black">
-            FitSaathi<span className="text-[#C5F36B]">.</span>
-          </h1>
-          <span className="text-xs text-gray-400">YOUR FITNESS JOURNEY</span>
-        </header>
-
-        <div className="mb-8">
-          <div className="mb-3 flex justify-between text-xs text-gray-400">
-            <span>STEP {step} OF 4</span>
-            <span>{step * 25}% completed</span>
-          </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
-            <div
-              className="h-full rounded-full bg-[#C5F36B] transition-all"
-              style={{ width: `${step * 25}%` }}
-            />
-          </div>
+  function showStep(next:number){
+    setStep(next)
+    window.scrollTo(0,0)
+  }
+  const plan=preferredPlan(draft)
+  const input=(key:'age'|'height'|'weight',label:string,min:number,max:number)=>
+    <label>{label}<input type="number" min={min} max={max} step={key==='weight'?0.1:1}
+      value={draft[key]} onChange={e=>change({[key]:e.target.value})}/></label>
+  return <main className="app frame preferences">
+    <header className="row">
+      {editing?<button className="back-home" onClick={onCancel}><ArrowLeft size={17}/>Today</button>:
+        <strong>FitSaathi<span>.</span></strong>}
+      <div className="eyebrow">{editing?<><Settings2 size={16}/> Preferences</>:'Step '+step+' of 2'}</div>
+    </header>
+    {!editing&&<div className="meter"><i style={{width:step*50+'%'}}/></div>}
+    <h1>{editing?'My profile':step===1?'Make it fit your day.':'Set your starting pace.'}</h1>
+    <p className="muted">{editing?'Change any setting, then save to update your plan.':
+      step===1?'Your routine shapes the planner, examples and coaching. You can change it anytime.':
+      'Choose a weekly rhythm. You can adjust each session before you start.'}</p>
+    <form onSubmit={e=>{
+      e.preventDefault()
+      if(!draft.name.trim())return
+      if(step===1&&!editing){showStep(2);return}
+      onComplete({...draft,name:draft.name.trim()})
+    }}>
+      {(editing||step===1)&&<section className="paper">
+        <h2><UserRound size={19}/>Your day</h2>
+        <div className="pref-fields">
+          <label>Your name<input autoComplete="given-name" required maxLength={32} placeholder="First name"
+            value={draft.name} onChange={e=>change({name:e.target.value})}/></label>
+          <label>Coach language<select value={draft.language} onChange={e=>change({language:e.target.value})}>
+            {languageNames.map((name,i)=><option value={name} key={name}>{languages[i]}{i?' · '+name:''}</option>)}
+          </select></label>
         </div>
-
-        <div className="mb-9">
-          <p className="mb-3 text-sm font-semibold text-[#C5F36B]">
-            LET'S GET TO KNOW YOU
-          </p>
-
-          <h2 className="text-3xl font-bold sm:text-4xl">
-            {step === 1 && 'First, tell us about yourself.'}
-            {step === 2 && 'What do you want to achieve?'}
-            {step === 3 && 'How do you currently train?'}
-            {step === 4 && 'Make it fit your lifestyle.'}
-          </h2>
-
-          <p className="mt-3 text-sm text-gray-400">
-            {step === 1 && 'Only your name is required. Body measurements are optional and stay in this browser.'}
-            {step === 2 && 'Choose the fitness goal that matters most to you.'}
-            {step === 3 && 'Tell us about your experience and available equipment.'}
-            {step === 4 && 'Choose a realistic schedule and your preferred language.'}
-          </p>
-        </div>
-
-        {/* STEP 1 */}
-        {step === 1 && (
-          <div className="grid gap-5 sm:grid-cols-2">
-            <label className="sm:col-span-2">
-              <span className="text-sm text-gray-300">Your name</span>
-              <input
-                className={inputClass}
-                maxLength={32} placeholder="Enter your name"
-                value={profile.name}
-                onChange={e => update('name', e.target.value)}
-              />
-            </label>
-
-            <label>
-              <span className="text-sm text-gray-300">Age (optional)</span>
-              <input
-                type="number"
-                min="13"
-                max="100"
-                className={inputClass}
-                placeholder="e.g. 20"
-                value={profile.age}
-                onChange={e => update('age', e.target.value)}
-              />
-            </label>
-
-            <label>
-              <span className="text-sm text-gray-300">Height (cm)</span>
-              <input
-                type="number"
-                min="50"
-                max="250"
-                className={inputClass}
-                placeholder="e.g. 175"
-                value={profile.height}
-                onChange={e => update('height', e.target.value)}
-              />
-            </label>
-
-            <label>
-              <span className="text-sm text-gray-300">Weight (kg)</span>
-              <input
-                type="number"
-                min="20"
-                max="350"
-                step="0.1"
-                className={inputClass}
-                placeholder="e.g. 65"
-                value={profile.weight}
-                onChange={e => update('weight', e.target.value)}
-              />
-            </label>
+        <RoutinePicker value={routineFor(draft)} onChange={routine=>change({routine})}/>
+        <details className="measurements" open={editing||undefined}>
+          <summary>Age &amp; measurements <span>Optional</span></summary>
+          <p className="muted">These details sync to your account. They aren’t automatically shared with the coach.</p>
+          <div className="pref-fields measurements-grid">
+            {input('age','Age',13,100)}{input('height','Height (cm)',50,250)}{input('weight','Weight (kg)',20,350)}
           </div>
-        )}
-
-        {/* STEP 2 */}
-        {step === 2 && (
-          <div className="grid gap-4 sm:grid-cols-2">
-            {goals.map(goal => {
-              const Icon = goal.icon
-              const selected = profile.goal === goal.name
-
-              return (
-                <button
-                  key={goal.name}
-                  onClick={() => update('goal', goal.name)}
-                  className={optionClass(selected)}
-                >
-                  <div className="mb-4 flex justify-between">
-                    <Icon size={25} className="text-[#C5F36B]" />
-                    {selected && <Check className="text-[#C5F36B]" />}
-                  </div>
-                  <h3 className="font-semibold">{goal.name}</h3>
-                  <p className="mt-1 text-xs text-gray-400">{goal.description}</p>
-                </button>
-              )
-            })}
+        </details>
+      </section>}
+      {(editing||step===2)&&<>
+        <section className="paper">
+          <h2><CalendarDays size={19}/>Your week</h2>
+          <Choices title="Fitness goal" value={draft.goal} options={goals} onChange={goal=>change({goal})}/>
+          <div className="pref-fields">
+            <label>Experience<select value={draft.level} onChange={e=>change({level:e.target.value})}>
+              {levels.map(v=><option key={v}>{v}</option>)}
+            </select></label>
+            <label>Workout duration<select value={draft.duration} onChange={e=>change({duration:e.target.value})}>
+              {Array.from(new Set([...durations,draft.duration])).map(v=><option key={v}>{v}</option>)}
+            </select></label>
           </div>
-        )}
-
-        {/* STEP 3 */}
-        {step === 3 && (
-          <div className="space-y-8">
-            <div>
-              <h3 className="mb-4 font-semibold">Experience level</h3>
-              <div className="grid grid-cols-3 gap-3">
-                {['Beginner', 'Intermediate', 'Advanced'].map(level => (
-                  <button
-                    key={level}
-                    onClick={() => update('level', level)}
-                    className={optionClass(profile.level === level)}
-                  >
-                    <span className="text-sm font-semibold">{level}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <h3 className="mb-4 font-semibold">Available equipment</h3>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {equipmentOptions.map(item => (
-                  <button
-                    key={item}
-                    onClick={() => toggleEquipment(item)}
-                    className={optionClass(profile.equipment.includes(item))}
-                  >
-                    <span className="flex items-center justify-between text-sm">
-                      {item}
-                      {profile.equipment.includes(item) && (
-                        <Check size={18} className="text-[#C5F36B]" />
-                      )}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
+          <Choices title="Workout days per week" value={String(draft.days)} options={['1','2','3','4','5','6','7']} onChange={n=>change({days:Number(n)})}/>
+        </section>
+        <section className="paper">
+          <h2><Coffee size={19}/>How you like to move</h2>
+          <div className="pref-fields">
+            <label>Preferred style<select value={draft.style} onChange={e=>change({style:e.target.value as FitnessProfile['style']})}>
+              <option value="auto">Based on my goal</option>
+              {modeKeys.map(m=><option key={m} value={m}>{modes[m].name}</option>)}
+            </select></label>
+            <label>Workout pace<select value={draft.pace} onChange={e=>change({pace:e.target.value as FitnessProfile['pace']})}>
+              <option value="standard">40s move · 20s rest</option>
+              <option value="gentle">30s move · 30s rest</option>
+            </select></label>
           </div>
-        )}
-
-        {/* STEP 4 */}
-        {step === 4 && (
-          <div className="space-y-7">
-            <div>
-              <h3 className="mb-3 font-semibold">Workout days per week</h3>
-              <div className="grid grid-cols-6 gap-2">
-                {[1, 2, 3, 4, 5, 6].map(day => (
-                  <button
-                    key={day}
-                    onClick={() => update('days', day)}
-                    className={optionClass(profile.days === day)}
-                  >
-                    <span className="font-semibold">{day}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <h3 className="mb-3 font-semibold">Workout duration</h3>
-              <div className="grid grid-cols-2 gap-3">
-                {["3 minutes","5 minutes","10 minutes","15 minutes","20 minutes","30 minutes"].map(time => (
-                  <button
-                    key={time}
-                    onClick={() => update('duration', time)}
-                    className={optionClass(profile.duration === time)}
-                  >
-                    <span className="text-sm font-semibold">{time}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <h3 className="mb-3 font-semibold">Preferred language</h3>
-              <select
-                value={profile.language}
-                onChange={e => update('language', e.target.value)}
-                className={inputClass}
-              >
-                {languageNames.map(language => (
-                  <option key={language} value={language}>{language}</option>
-                ))}
-              </select>
-            </div>
+          <fieldset className="pref-group">
+            <legend>Available equipment</legend>
+            <div className="pref-options">{equipmentOptions.map(e=>
+              <button type="button" key={e} aria-pressed={draft.equipment.includes(e)} onClick={()=>toggle(e)}>{e}</button>)}</div>
+            <p className="muted">All four guided routines use bodyweight. A chair or wall may be needed.</p>
+          </fieldset>
+          <div className="pref-preview" aria-live="polite"><strong>Your usual plan</strong>
+            <p>{sessionSummary(plan)}</p><small>{modes[plan.mode].note}</small>
           </div>
-        )}
-
-        <div className="mt-12 flex justify-between border-t border-white/10 pt-6">
-          <button
-            onClick={back}
-            disabled={step === 1}
-            className="flex items-center gap-2 rounded-xl px-5 py-3 text-sm text-gray-400 hover:bg-white/5 disabled:invisible"
-          >
-            <ArrowLeft size={17} /> Back
-          </button>
-
-          <button
-            onClick={() => {
-              if (step === 4) {
-                onComplete(profile)
-              } else {
-                next()
-              }
-            }}
-            disabled={
-              (step === 1 && (
-                !profile.name.trim() ||
-                (!!profile.age && Number(profile.age) < 13) ||
-                Number(profile.age) > 100 ||
-                (!!profile.height && Number(profile.height) < 50) ||
-                Number(profile.height) > 250 ||
-                (!!profile.weight && Number(profile.weight) < 20) ||
-                Number(profile.weight) > 350
-              )) ||
-              (step === 2 && !profile.goal)
-            }
-            className="flex items-center gap-2 rounded-xl bg-[#C5F36B] px-6 py-3 text-sm font-bold text-black transition hover:bg-[#d5ff82] disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            {step === 4 ? (initial ? "Save settings" : "Create my profile") : 'Continue'}
-            <ArrowRight size={17} />
-          </button>
-        </div>
-
+        </section>
+      </>}
+      <div className="pref-actions">
+        {editing?<button type="button" className="secondary" onClick={onCancel}>Cancel</button>:
+          step===2&&<button type="button" className="secondary" onClick={()=>showStep(1)}><ArrowLeft size={16}/>Back</button>}
+        <button className="primary" disabled={!draft.name.trim()} type="submit">
+          {editing?'Save changes':step===1?'Continue':'Create my profile'}<ArrowRight size={17}/>
+        </button>
       </div>
-    </div>
-  )
+    </form>
+    {children}
+  </main>
 }

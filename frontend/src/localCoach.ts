@@ -29,7 +29,7 @@ export function localCoach(question:string, plan:Plan, language:string){
     return {reply:'**'+title+'**\n\n'+timing+'\n\n'+'## '+say('Start here','इथून सुरुवात करा','यहाँ से शुरू करें')+'\n'+guide+'\n\n'+say('Review the full timeline below. Use Gentle for longer breaks or Swap move to change an exercise.','पूर्ण वेळापत्रक पाहा. जास्त विश्रांतीसाठी Gentle निवडा.','पूरा क्रम देखें। अधिक आराम के लिए Gentle चुनें।'),plan:next}
   }
   return {reply:say(
-    'I’m using local workout rules. Try “5 minutes in my hostel”, “chair workout”, “more rest” or “show my plan”. Open-ended AI chat needs a Sarvam key.',
+    'I’m using local workout rules. Try “5 quiet minutes”, “chair workout”, “more rest” or “show my plan”. Full chat will return when Sarvam connects.',
     'स्थानिक मार्गदर्शन सुरू आहे. “पाच मिनिटे, आवाज नको”, “खुर्चीवर व्यायाम” किंवा “विश्रांती” असे विचारा. AI साठी Sarvam की आवश्यक आहे.',
     'स्थानीय मार्गदर्शन चालू है। “पाँच मिनट शांत व्यायाम”, “कुर्सी पर व्यायाम” या “ज्यादा आराम” लिखें। AI के लिए Sarvam की चाहिए।')}
 }

@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import {ArrowLeft,AudioLines,LoaderCircle,Send,Trash2,Zap} from 'lucide-react'
 import {Component,type ReactNode} from 'react'
-import type {FitnessProfile} from './Onboarding'
+import {coachContext,routineFor,routines,type FitnessProfile} from '../preferences'
 import {localCoach} from '../localCoach'
 import {caution,localRequest,modes,type Mode,type Plan} from '../exercises'
 import {ask} from '../api'
@@ -86,11 +86,6 @@ function StyleMatch({text,plan,apply}:{text:string;plan:Plan;apply:(p:Plan)=>voi
     {note&&<small role="status">{note}</small>}
   </div>
 }
-const tips=[
-  ['Can I do this in a hostel?','On Today, choose Quiet cardio. The session uses small steps and no jumps. Use Chair reset if you prefer to sit.'],
-  ['How do I get more rest?','Turn on Gentle before starting. You get 30 seconds of rest every minute. You can also tap Make it easier during the workout.'],
-  ['How is my streak counted?','Save a workout by rating it at the end. Each local calendar day counts once, even if you train twice.'],
-]
 class ChatBoundary extends Component<{children:ReactNode;back:()=>void},{failed:boolean}>{
   state={failed:false}
   static getDerivedStateFromError(){return {failed:true}}
@@ -110,6 +105,11 @@ export default function AICoach(props:Props){
 
 function Chat({profile,session,cloud,onBack,plan,apply,chats=[],onChats}:Props){
   const {language,level,goal}=profile
+  const routine=routines[routineFor(profile)]
+  const tips=language==='Marathi'?
+    ['आजचा व्यायाम समजावून सांगा.','अधिक विश्रांती कशी घेऊ?','माझी प्रगती कशी मोजली जाते?']:
+    language==='Hindi'?['आज की कसरत समझाइए।','ज्यादा आराम कैसे करूँ?','मेरी प्रगति कैसे मापी जाती है?']:
+    [routine.coach,'How do I get more rest?','How is my streak counted?']
   const [auto,setAuto]=useState(true)
   const [suggestion,setSuggestion]=useState<Plan|null>(null)
   const [active,setActive]=useState<string|null>(null)
@@ -122,7 +122,7 @@ function Chat({profile,session,cloud,onBack,plan,apply,chats=[],onChats}:Props){
     onChats?.([{id,title:old?.title??next[0].content.slice(0,60),messages:next},...chats.filter(x=>x.id!==id)])
   }
   function openChat(chat?:SavedChat){
-    setActive(chat?.id??null);setMessages(chat?.messages??[]);setQuestion('');setSuggestion(null);setError('')
+    setHistoryOpen(false);setActive(chat?.id??null);setMessages(chat?.messages??[]);setQuestion('');setSuggestion(null);setError('')
   }
   const [question,setQuestion]=useState('')
   const [loading,setLoading]=useState(false)
@@ -140,7 +140,7 @@ function Chat({profile,session,cloud,onBack,plan,apply,chats=[],onChats}:Props){
       panel.scrollTop+=top-16
     }else panel.scrollTop=panel.scrollHeight
   },[messages,loading,error])
-  async function send(value:string,local?:string){
+  async function send(value:string){
     const text=value.trim()
     if(!text||loading)return
     setQuestion('');setLoading(true);setError('');setSuggestion(null)
@@ -151,10 +151,10 @@ function Chat({profile,session,cloud,onBack,plan,apply,chats=[],onChats}:Props){
       const response=cloud?null:localCoach(text,suggestion??plan,language)
       if(response?.plan)setSuggestion(response.plan)
       const remote=cloud?await ask<{reply:string;language:string;detected:boolean}>('coach',{
-        question:text,goal,level,session,language,auto_language:auto,
+        question:text,goal,level,session:coachContext(profile,plan),language,auto_language:auto&&!tips.includes(text),
         history:messages.slice(-6).map(m=>({role:m.role,content:m.content.slice(0,1500)})),
       },control.current.signal):null
-      const answer=remote?.reply??response?.reply??local
+      const answer=remote?.reply??response?.reply
       if(typeof answer!=='string'||!answer.trim())throw Error('No text received from the coach.')
       if(control.current.signal.aborted)return
       const next:Message[]=[...messages,user,{role:'assistant',content:answer,language:remote?.language,detected:remote?.detected}]
@@ -183,8 +183,9 @@ function Chat({profile,session,cloud,onBack,plan,apply,chats=[],onChats}:Props){
     <section className="paper chat" aria-live="polite">
       <div className="eyebrow"><Zap size={16}/> TODAY'S PLAN</div>
       <h2>{session}</h2>
+      <p className="coach-context">{routine.label} · {level} · {goal}</p>
       {!cloud&&location.protocol==='file:'&&<p className="notice">This HTML preview is offline. Run Start.command, then <a className="underline" href="http://127.0.0.1:8000/#AI%20Coach">open the live coach ↗</a>.</p>}
-      <p className="muted">{cloud?'Ask about your session. Short or unclear messages use '+language+'.':'Ask for a workout, more rest or streak help. Local replies use preset rules. For live AI, use the server with a key in backend/.env.'}</p>
+      <p className="muted">{cloud?'Ask about your session. Short or unclear messages use '+language+'.':'Ask for a workout, more rest or streak help. Local replies use built-in workout guidance.'}</p>
       {cloud&&<label className="auto-language"><input type="checkbox" checked={auto} onChange={e=>setAuto(e.target.checked)}/> Match my message language</label>}
       {messages.map(({content,role},i)=><div key={i} className={'bubble '+role}>
         {role==='user'?<div style={{whiteSpace:'pre-wrap'}}>{content}</div>:<Answer text={content}/>}
@@ -197,7 +198,7 @@ function Chat({profile,session,cloud,onBack,plan,apply,chats=[],onChats}:Props){
       {error&&<p role="alert" className="notice">{error}</p>}
       <div ref={end}/>
     </section>
-    {!messages.length&&<div className="samples">{tips.map(([q,a])=><button key={q} disabled={loading} onClick={()=>void send(q,cloud?undefined:a)}>{q}</button>)}</div>}
+    {!messages.length&&<div className="samples">{tips.map(q=><button key={q} disabled={loading} onClick={()=>void send(q)}>{q}</button>)}</div>}
     <form className="ask" onSubmit={e=>{e.preventDefault();void send(question)}}>
       <textarea aria-label="Question" placeholder="Ask about your plan…" maxLength={900} disabled={loading} rows={2} value={question}
         onChange={e=>setQuestion(e.target.value)} onKeyDown={e=>{
